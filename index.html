@@ -188,7 +188,7 @@ function render() {
     return;
   }
   if (!rotationLoaded) {
-    el.innerHTML = `<div class="card">Ротация карт пока не подключена: ни один открытый источник не отдаёт её напрямую в браузер.</div>`;
+    el.innerHTML = `<div class="card">Ротация карт ещё не скачана. Она появится после первого запуска задания «Обновить ротацию карт» на GitHub (нужен ключ API, см. README).</div>`;
     return;
   }
   const list = events[tab] || [];
