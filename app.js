@@ -216,13 +216,17 @@ function scoreFor(b, ctx) {
   const m = meta[b.key] || 0;
   if (m) { total += m * 1.5; reasons.push(m > 0 ? "бафф" : "нерф"); }
 
+  const cp = R.counterPts ?? 3;
   for (const e of ctx.enemies) {
-    if (goodVs[b.key]?.has(e.key)) { total += 3; reasons.push("контрит " + e.name); }
-    if (goodVs[e.key]?.has(b.key)) { total -= 3; reasons.push(e.name + " его контрит"); }
-    const ce = classEdge(b, e);
-    total += ce;
-    if (ce > 0 && !goodVs[b.key]?.has(e.key)) reasons.push("удобен против " + e.name);
-    if (ce < 0 && !goodVs[e.key]?.has(b.key)) reasons.push("неудобен против " + e.name);
+    const win = goodVs[b.key]?.has(e.key), lose = goodVs[e.key]?.has(b.key);
+    if (win && !lose) { total += cp; reasons.push("контрит " + e.name); }
+    else if (lose && !win) { total -= cp; reasons.push(e.name + " его контрит"); }
+    else if (!win && !lose) {           // о паре данных нет — прикидка по классам
+      const ce = classEdge(b, e);
+      total += ce;
+      if (ce > 0) reasons.push("удобен против " + e.name);
+      if (ce < 0) reasons.push("неудобен против " + e.name);
+    }
   }
   for (const a of ctx.allies) {
     if (synergy[b.key]?.has(a.key)) { total += 2; reasons.push("пара с " + a.name); }
@@ -236,9 +240,12 @@ function scoreFor(b, ctx) {
 function threatFor(b, ctx) {
   const ms = mapScore(b, ctx.mapName, ctx.modeName);
   let total = ms.pts + (meta[b.key] || 0) * 1.5;
+  const cp = R.counterPts ?? 3;
   for (const e of ctx.allies) {          // наши бойцы
-    if (goodVs[b.key]?.has(e.key)) total += 3;
-    total += classEdge(b, e);
+    const win = goodVs[b.key]?.has(e.key), lose = goodVs[e.key]?.has(b.key);
+    if (win && !lose) total += cp;
+    else if (lose && !win) total -= cp;
+    else if (!win && !lose) total += classEdge(b, e);
   }
   return total;
 }
