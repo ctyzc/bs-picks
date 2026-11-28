@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Анализатор пиков BS</title>
+<style>
+  :root {
+    --bg: #14121f; --card: #221f33; --text: #f2f0ff; --muted: #a9a3c7;
+    --accent: #ffcc33; --good: #4cd97b; --bad: #ff6b6b; --border: #34304d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.4 -apple-system, system-ui, sans-serif; }
+  header { padding: 16px; border-bottom: 1px solid var(--border); }
+  h1 { margin: 0; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 14px; }
+  nav { display: flex; gap: 8px; padding: 12px 16px; flex-wrap: wrap; }
+  nav button { background: var(--card); color: var(--text); border: 1px solid var(--border);
+               border-radius: 12px; padding: 10px 16px; font-size: 16px; }
+  nav button.on { background: var(--accent); color: #1b1600; border-color: var(--accent); }
+  main { padding: 0 16px 32px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; }
+  .card h3 { margin: 0 0 4px; font-size: 18px; }
+  .mode { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+  .mode img { width: 20px; height: 20px; }
+  .mapimg { width: 100%; max-height: 180px; object-fit: contain; margin: 8px 0; border-radius: 8px; background: #0003; }
+  .picks { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pick { width: 58px; text-align: center; font-size: 11px; color: var(--muted); }
+  .pick img { width: 52px; height: 52px; border-radius: 10px; display: block; margin: 0 auto 2px; background: #0004; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .warn { background: #ff6b6b22; border: 1px solid var(--bad); border-radius: 12px; padding: 12px; margin: 12px 0; }
+  details { margin-top: 24px; color: var(--muted); font-size: 13px; }
+  pre { white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Анализатор пиков BS</h1>
+  <div class="sub" id="status">Загружаю данные…</div>
+</header>
+<nav>
+  <button class="on" data-tab="active">Сейчас</button>
+  <button data-tab="upcoming">Скоро</button>
+  <button data-tab="ranked">Рейтинг</button>
+</nav>
+<main>
+  <div id="warn"></div>
+  <div class="grid" id="list"></div>
+  <details>
+    <summary>Диагностика (пришлите это Claude, если что-то не работает)</summary>
+    <pre id="diag"></pre>
+  </details>
+</main>
+
+<script>
+// ---------- Настройки ----------
+// BrawlAPI: бойцы, карты, режимы, иконки. Бесплатно, без ключа, CORS открыт.
+// (Старый api.brawlify.com/v1 закрыт, проверено 28.11.2026.)
+const API = "https://api.brawlapi.com/v1";
+
+// Ротация карт: файл рядом со страницей, в формате официального API Supercell
+// (/events/rotation). Откуда он будет браться, ещё решаем.
+const ROTATION_FILE = "data/rotation.json";
+
+// Карты рангового сезона. Обновлять раз в сезон: вписать названия карт как в игре (англ.).
+const RANKED_MAPS = [
+  // "Hard Rock Mine",
+];
+
+// Мои пики: название карты (или режима) -> бойцы по порядку, лучший первый.
+// Пример: "Hard Rock Mine": ["Gene", "Pam", "Tara"],  "Gem Grab": ["Gene", "Poco"]
+const PICKS = {
+};
+
+// ---------- Код ----------
+const diag = [];
+const log = (s) => { diag.push(s); document.getElementById("diag").textContent = diag.join("\n"); };
+
+let brawlers = {};      // имя в нижнем регистре -> {name, img}
+let mapsById = {};      // id -> карта
+let mapsByName = {};    // имя в нижнем регистре -> карта (только включённые)
+let events = { active: [], upcoming: [] };
+let rotationLoaded = false;
+let rotationTime = null;   // когда GitHub последний раз обновил файл ротации
+let tab = "active";
+
+const key = (s) => String(s || "").trim().toLowerCase();
+
+async function getJSON(url) {
+  const r = await fetch(url, { cache: "no-cache" });
+  if (!r.ok) throw new Error(url + " → HTTP " + r.status);
+  return r.json();
+}
+
+async function load() {
+  try {
+    const b = await getJSON(API + "/brawlers");
+    for (const x of b.list || []) brawlers[key(x.name)] = { name: x.name, img: x.imageUrl2 || x.imageUrl };
+    log("brawlers: " + Object.keys(brawlers).length);
+  } catch (e) { log("brawlers ERROR: " + e.message); }
+
+  try {
+    const m = await getJSON(API + "/maps");
+    for (const x of m.list || []) {
+      mapsById[x.id] = x;
+      if (!x.disabled || !mapsByName[key(x.name)]) mapsByName[key(x.name)] = x;
+    }
+    log("maps: " + Object.keys(mapsById).length);
+  } catch (e) { log("maps ERROR: " + e.message); }
+
+  try {
+    const r = await fetch(ROTATION_FILE, { cache: "no-cache" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const lm = r.headers.get("Last-Modified");
+    if (lm) rotationTime = new Date(lm);
+    const rot = await r.json();
+    const now = Date.now();
+    const list = (Array.isArray(rot) ? rot : rot.items || []).map(normEvent);
+    events.active = list.filter(e => e.start <= now && (!e.end || e.end > now));
+    events.upcoming = list.filter(e => e.start > now);
+    rotationLoaded = true;
+    log("rotation: active=" + events.active.length + " upcoming=" + events.upcoming.length);
+  } catch (e) { log("rotation: нет файла (" + e.message + ")"); }
+
+  document.getElementById("status").textContent = Object.keys(brawlers).length
+    ? "Бойцов: " + Object.keys(brawlers).length +
+      (rotationTime ? " · ротация от " + rotationTime.toLocaleString("ru-RU", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) : "")
+    : "Не удалось загрузить данные";
+  if (!Object.keys(brawlers).length) {
+    document.getElementById("warn").innerHTML =
+      '<div class="warn">Не загрузились бойцы. Откройте «Диагностику» внизу и пришлите текст Claude.</div>';
+  }
+  render();
+}
+
+// Официальный формат времени: "20261128T080000.000Z"
+function parseTime(s) {
+  if (!s) return 0;
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/.exec(s);
+  return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : Date.parse(s) || 0;
+}
+
+function normEvent(e) {
+  const ev = e.event || e;
+  return { id: ev.id, map: ev.map, mode: ev.mode, start: parseTime(e.startTime), end: parseTime(e.endTime) };
+}
+
+function findMap(idOrName) {
+  return mapsById[idOrName] || mapsByName[key(idOrName)] || null;
+}
+
+function picksFor(mapName, modeName) {
+  const want = [key(mapName), key(modeName)];
+  for (const k of Object.keys(PICKS)) if (want.includes(key(k))) return PICKS[k];
+  return null;
+}
+
+function pickHTML(name) {
+  const br = brawlers[key(name)] || {};
+  const img = br.img ? `<img src="${br.img}" alt="">` : `<img alt="">`;
+  return `<div class="pick">${img}${br.name || name}</div>`;
+}
+
+function mapCard(m, fallbackName, fallbackMode, end) {
+  const gm = (m && m.gameMode) || {};
+  const name = (m && m.name) || fallbackName || "?";
+  const mode = gm.name || fallbackMode || "";
+  const picks = picksFor(name, mode);
+  return `<div class="card">
+    <div class="mode">${gm.imageUrl ? `<img src="${gm.imageUrl}" alt="">` : ""}${mode}</div>
+    <h3>${name}</h3>
+    ${m && m.imageUrl ? `<img class="mapimg" src="${m.imageUrl}" alt="" loading="lazy">` : ""}
+    ${picks ? `<div class="picks">${picks.map(pickHTML).join("")}</div>`
+            : `<div class="note">Пиков для этой карты пока нет в таблице</div>`}
+    ${end ? `<div class="note">До ${new Date(end).toLocaleString("ru-RU", {weekday:"short", hour:"2-digit", minute:"2-digit"})}</div>` : ""}
+  </div>`;
+}
+
+function render() {
+  const el = document.getElementById("list");
+  if (tab === "ranked") {
+    el.innerHTML = RANKED_MAPS.length
+      ? RANKED_MAPS.map(n => mapCard(findMap(n), n)).join("")
+      : `<div class="card">Список карт рангового сезона пока пустой. Его нужно вписать вручную (Claude поможет).</div>`;
+    return;
+  }
+  if (!rotationLoaded) {
+    el.innerHTML = `<div class="card">Ротация карт пока не подключена: ни один открытый источник не отдаёт её напрямую в браузер.</div>`;
+    return;
+  }
+  const list = events[tab] || [];
+  el.innerHTML = list.length
+    ? list.map(e => mapCard(findMap(e.map) || findMap(e.id), e.map, e.mode, tab === "active" ? e.end : e.start)).join("")
+    : `<div class="card">${tab === "upcoming"
+        ? "Официальный API показывает только карты, которые идут сейчас. Новые карты появятся во вкладке «Сейчас», как только начнутся."
+        : "Нет событий"}</div>`;
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); tab = b.dataset.tab; render();
+});
+
+log("page loaded: " + location.href);
+load();
+</script>
+</body>
+</html>
