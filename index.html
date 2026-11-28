@@ -141,7 +141,10 @@
 </main>
 <div id="overlay"></div>
 
-<script src="data/ratings.js"></script>
-<script src="app.js"></script>
+<script>
+  // Всегда свежие оценки и код: метка времени не даёт браузеру взять старую копию из кэша.
+  for (const f of ["data/ratings.js", "app.js"])
+    document.write('<script src="' + f + '?t=' + Date.now() + '"><\/script>');
+</script>
 </body>
 </html>
