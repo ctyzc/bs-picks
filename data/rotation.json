@@ -1,0 +1,173 @@
+[
+  {
+    "startTime": "20261128T080000.000Z",
+    "endTime": "20261129T080000.000Z",
+    "slotId": 1,
+    "event": {
+      "id": 15000050,
+      "mode": "brawlBall",
+      "modeId": 5,
+      "map": "Sneaky Fields"
+    }
+  },
+  {
+    "startTime": "20261127T200000.000Z",
+    "endTime": "20261128T200000.000Z",
+    "slotId": 2,
+    "event": {
+      "id": 15001284,
+      "mode": "soloShowdown",
+      "modeId": 6,
+      "map": "Rice Field"
+    }
+  },
+  {
+    "startTime": "20261128T000000.000Z",
+    "endTime": "20261129T000000.000Z",
+    "slotId": 3,
+    "event": {
+      "id": 15001051,
+      "mode": "gemGrab",
+      "modeId": 0,
+      "map": "Whisper Vale"
+    }
+  },
+  {
+    "startTime": "20261127T180000.000Z",
+    "endTime": "20261128T180000.000Z",
+    "slotId": 4,
+    "event": {
+      "id": 15001329,
+      "mode": "hotZone",
+      "modeId": 17,
+      "map": "Tread Carefully"
+    }
+  },
+  {
+    "startTime": "20261127T200000.000Z",
+    "endTime": "20261128T200000.000Z",
+    "slotId": 5,
+    "event": {
+      "id": 15001285,
+      "mode": "duoShowdown",
+      "modeId": 9,
+      "map": "Rice Field"
+    }
+  },
+  {
+    "startTime": "20261128T020000.000Z",
+    "endTime": "20261129T020000.000Z",
+    "slotId": 6,
+    "event": {
+      "id": 15000528,
+      "mode": "knockout",
+      "modeId": 20,
+      "map": "New Perspective"
+    }
+  },
+  {
+    "startTime": "20261128T080000.000Z",
+    "endTime": "20261129T080000.000Z",
+    "slotId": 8,
+    "event": {
+      "id": 15001202,
+      "mode": "hotZone",
+      "modeId": 17,
+      "map": "Golden Bay",
+      "modifiers": [
+        "unknown"
+      ]
+    }
+  },
+  {
+    "startTime": "20261128T080000.000Z",
+    "endTime": "20261129T080000.000Z",
+    "slotId": 10,
+    "event": {
+      "id": 15001333,
+      "mode": "knockout",
+      "modeId": 20,
+      "map": "Stroke of Luck",
+      "modifiers": [
+        "unknown"
+      ]
+    }
+  },
+  {
+    "startTime": "20261127T160000.000Z",
+    "endTime": "20261128T160000.000Z",
+    "slotId": 15,
+    "event": {
+      "id": 15001395,
+      "mode": "bounty",
+      "modeId": 3,
+      "map": "Sudden Movements"
+    }
+  },
+  {
+    "startTime": "20261128T100000.000Z",
+    "endTime": "20261129T100000.000Z",
+    "slotId": 33,
+    "event": {
+      "id": 15001266,
+      "mode": "airHockey",
+      "modeId": 45,
+      "map": "Raging Ocean"
+    }
+  },
+  {
+    "startTime": "20261127T200000.000Z",
+    "endTime": "20261128T200000.000Z",
+    "slotId": 39,
+    "event": {
+      "id": 15001286,
+      "mode": "trioShowdown",
+      "modeId": 38,
+      "map": "Rice Field"
+    }
+  },
+  {
+    "startTime": "20261127T140000.000Z",
+    "endTime": "20261128T140000.000Z",
+    "slotId": 41,
+    "event": {
+      "id": 15001242,
+      "mode": "brawlArena",
+      "modeId": 48,
+      "map": "Silver Highlands"
+    }
+  },
+  {
+    "startTime": "20261128T120000.000Z",
+    "endTime": "20261129T120000.000Z",
+    "slotId": 43,
+    "event": {
+      "id": 15001043,
+      "mode": "brawlBall5V5",
+      "modeId": 32,
+      "map": "Insane Streamer"
+    }
+  },
+  {
+    "startTime": "20261128T040000.000Z",
+    "endTime": "20261129T040000.000Z",
+    "slotId": 42,
+    "event": {
+      "id": 15001056,
+      "mode": "deathmatch",
+      "modeId": 25,
+      "map": "Time Flies"
+    }
+  },
+  {
+    "startTime": "20261128T120000.000Z",
+    "endTime": "20261128T140000.000Z",
+    "slotId": 55,
+    "event": {
+      "id": 15000024,
+      "mode": "brawlBall",
+      "modeId": 5,
+      "map": "Backyard Bowl"
+    }
+  }
+]
