@@ -2,25 +2,31 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BS пики">
 <title>Анализатор пиков BS</title>
 <style>
   :root {
-    --bg: #14121f; --card: #221f33; --text: #f2f0ff; --muted: #a9a3c7;
+    --bg: #14121f; --card: #221f33; --card2: #2b2742; --text: #f2f0ff; --muted: #a9a3c7;
     --accent: #ffcc33; --good: #4cd97b; --bad: #ff6b6b; --border: #34304d;
+    --us: #3d8bff; --them: #ff5a5a;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; background: var(--bg); color: var(--text);
-         font: 16px/1.4 -apple-system, system-ui, sans-serif; }
-  header { padding: 16px; border-bottom: 1px solid var(--border); }
+         font: 16px/1.4 -apple-system, system-ui, sans-serif;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  header { padding: 14px 16px 6px; }
   h1 { margin: 0; font-size: 22px; }
   .sub { color: var(--muted); font-size: 14px; }
-  nav { display: flex; gap: 8px; padding: 12px 16px; flex-wrap: wrap; }
-  nav button { background: var(--card); color: var(--text); border: 1px solid var(--border);
-               border-radius: 12px; padding: 10px 16px; font-size: 16px; }
-  nav button.on { background: var(--accent); color: #1b1600; border-color: var(--accent); }
-  main { padding: 0 16px 32px; }
+  nav { display: flex; gap: 8px; padding: 10px 16px; flex-wrap: wrap; }
+  nav button { background: var(--card); border: 1px solid var(--border);
+               border-radius: 12px; padding: 10px 18px; font-size: 17px; }
+  nav button.on { background: var(--accent); color: #1b1600; border-color: var(--accent); font-weight: 600; }
+  main { padding: 0 16px 40px; }
   .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; }
   .card h3 { margin: 0 0 4px; font-size: 18px; }
@@ -34,6 +40,84 @@
   .warn { background: #ff6b6b22; border: 1px solid var(--bad); border-radius: 12px; padding: 12px; margin: 12px 0; }
   details { margin-top: 24px; color: var(--muted); font-size: 13px; }
   pre { white-space: pre-wrap; word-break: break-all; }
+
+  /* ---------- Драфт ---------- */
+  .dbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; margin-bottom: 10px; }
+  .mapchip { flex: 1 1 260px; display: flex; align-items: center; gap: 10px; text-align: left;
+             background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; min-height: 56px; }
+  .mapchip img.m { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; }
+  .mapchip b { display: block; font-size: 17px; }
+  .mapchip span { color: var(--muted); font-size: 13px; }
+  .mapchip.empty { border-color: var(--accent); color: var(--accent); font-weight: 600; justify-content: center; }
+  .seg { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .seg button { background: none; border: 0; padding: 0 14px; min-height: 56px; font-size: 15px; color: var(--muted); }
+  .seg button.on { background: var(--card2); color: var(--text); font-weight: 600; }
+  .seg button.on.us { box-shadow: inset 0 -3px 0 var(--us); }
+  .seg button.on.them { box-shadow: inset 0 -3px 0 var(--them); }
+  .reset { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 0 16px; min-height: 56px; }
+
+  .board { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0 8px;
+           border-bottom: 1px solid var(--border); margin: 0 -16px 10px; padding-left: 16px; padding-right: 16px; }
+  .row { display: flex; align-items: center; gap: 6px; }
+  .row + .row { margin-top: 6px; }
+  .lbl { width: 44px; font-size: 13px; color: var(--muted); flex: none; }
+  .teams { display: flex; gap: 12px; flex-wrap: wrap; }
+  .teams .row { margin-top: 6px; }
+  .slot { position: relative; width: 60px; height: 60px; border-radius: 12px; padding: 0;
+          background: var(--card); border: 2px dashed var(--border); flex: none; overflow: hidden; }
+  .slot.ban { width: 46px; height: 46px; }
+  .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .slot.ban.full img { filter: grayscale(1) brightness(.7); }
+  .slot.full { border-style: solid; }
+  .slot.us.full { border-color: var(--us); }
+  .slot.them.full { border-color: var(--them); }
+  .slot.active { border: 3px solid var(--accent); box-shadow: 0 0 0 3px #ffcc3340; }
+  .slot .n { position: absolute; left: 3px; top: 1px; font-size: 11px; font-weight: 700; color: var(--muted);
+             text-shadow: 0 0 3px #000; }
+  .slot .x { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+             font-size: 26px; color: var(--bad); text-shadow: 0 0 4px #000; }
+  .turn { font-size: 14px; margin-top: 8px; color: var(--muted); }
+  .turn b { color: var(--accent); }
+
+  .advice { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+  .adv { flex: 0 0 auto; width: 150px; background: var(--card); border: 1px solid var(--border);
+         border-radius: 14px; padding: 8px; text-align: left; }
+  .adv .top { display: flex; align-items: center; gap: 8px; }
+  .adv img { width: 46px; height: 46px; border-radius: 10px; background: #0004; }
+  .adv b { font-size: 15px; display: block; }
+  .adv .pts { color: var(--good); font-weight: 700; font-size: 14px; }
+  .adv ul { margin: 6px 0 0; padding: 0 0 0 16px; font-size: 12px; color: var(--muted); }
+  .adv .build { display: flex; gap: 4px; margin-top: 6px; }
+  .adv .build img { width: 24px; height: 24px; background: none; }
+
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; font-size: 14px; }
+  .chip.on { background: var(--text); color: var(--bg); }
+  .bgrid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  .bb { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+        padding: 4px 2px 3px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.15; }
+  .bb img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; display: block; margin-bottom: 2px; background: #0004; }
+  .bb .s { position: absolute; top: 2px; right: 2px; background: #000b; color: var(--good); font-weight: 700;
+           font-size: 12px; border-radius: 6px; padding: 0 4px; }
+  .bb .s.neg { color: var(--bad); }
+  .bb.used { opacity: .25; pointer-events: none; }
+
+  .overlay { position: fixed; inset: 0; z-index: 20; background: #000c; overflow-y: auto;
+             padding: calc(env(safe-area-inset-top) + 12px) 16px 40px; }
+  .ohead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .ohead h2 { margin: 0; font-size: 20px; }
+  .close { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 18px; }
+  .modes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .modes button { display: flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--border);
+                  border-radius: 12px; padding: 10px 14px; min-height: 48px; }
+  .modes button img { width: 24px; height: 24px; }
+  .modes button.on { border-color: var(--accent); background: var(--card2); }
+  .mgrid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .mb { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 6px; text-align: center; font-size: 13px; }
+  .mb img { width: 100%; height: 150px; object-fit: contain; display: block; margin-bottom: 4px; }
+  .tag { display: inline-block; font-size: 11px; border-radius: 6px; padding: 0 5px; margin: 2px 2px 0; }
+  .tag.r { background: var(--accent); color: #1b1600; }
+  .tag.now { background: var(--good); color: #002b10; }
 </style>
 </head>
 <body>
@@ -42,178 +126,22 @@
   <div class="sub" id="status">Загружаю данные…</div>
 </header>
 <nav>
-  <button class="on" data-tab="active">Сейчас</button>
-  <button data-tab="upcoming">Скоро</button>
+  <button data-tab="draft">Драфт</button>
+  <button data-tab="active">Сейчас</button>
   <button data-tab="ranked">Рейтинг</button>
+  <button data-tab="upcoming">Скоро</button>
 </nav>
 <main>
   <div id="warn"></div>
-  <div class="grid" id="list"></div>
+  <div id="list"></div>
   <details>
     <summary>Диагностика (пришлите это Claude, если что-то не работает)</summary>
     <pre id="diag"></pre>
   </details>
 </main>
+<div id="overlay"></div>
 
-<script>
-// ---------- Настройки ----------
-// BrawlAPI: бойцы, карты, режимы, иконки. Бесплатно, без ключа, CORS открыт.
-// (Старый api.brawlify.com/v1 закрыт, проверено 28.11.2026.)
-const API = "https://api.brawlapi.com/v1";
-
-// Ротация карт: файл рядом со страницей, в формате официального API Supercell
-// (/events/rotation). Откуда он будет браться, ещё решаем.
-const ROTATION_FILE = "data/rotation.json";
-
-// Карты рангового сезона. Обновлять раз в сезон: вписать названия карт как в игре (англ.).
-const RANKED_MAPS = [
-  // "Hard Rock Mine",
-];
-
-// Мои пики: название карты (или режима) -> бойцы по порядку, лучший первый.
-// Пример: "Hard Rock Mine": ["Gene", "Pam", "Tara"],  "Gem Grab": ["Gene", "Poco"]
-const PICKS = {
-};
-
-// ---------- Код ----------
-const diag = [];
-const log = (s) => { diag.push(s); document.getElementById("diag").textContent = diag.join("\n"); };
-
-let brawlers = {};      // имя в нижнем регистре -> {name, img}
-let mapsById = {};      // id -> карта
-let mapsByName = {};    // имя в нижнем регистре -> карта (только включённые)
-let events = { active: [], upcoming: [] };
-let rotationLoaded = false;
-let rotationTime = null;   // когда GitHub последний раз обновил файл ротации
-let tab = "active";
-
-const key = (s) => String(s || "").trim().toLowerCase();
-
-async function getJSON(url) {
-  const r = await fetch(url, { cache: "no-cache" });
-  if (!r.ok) throw new Error(url + " → HTTP " + r.status);
-  return r.json();
-}
-
-async function load() {
-  try {
-    const b = await getJSON(API + "/brawlers");
-    for (const x of b.list || []) brawlers[key(x.name)] = { name: x.name, img: x.imageUrl2 || x.imageUrl };
-    log("brawlers: " + Object.keys(brawlers).length);
-  } catch (e) { log("brawlers ERROR: " + e.message); }
-
-  try {
-    const m = await getJSON(API + "/maps");
-    for (const x of m.list || []) {
-      mapsById[x.id] = x;
-      if (!x.disabled || !mapsByName[key(x.name)]) mapsByName[key(x.name)] = x;
-    }
-    log("maps: " + Object.keys(mapsById).length);
-  } catch (e) { log("maps ERROR: " + e.message); }
-
-  try {
-    const r = await fetch(ROTATION_FILE, { cache: "no-cache" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const lm = r.headers.get("Last-Modified");
-    if (lm) rotationTime = new Date(lm);
-    const rot = await r.json();
-    const now = Date.now();
-    const list = (Array.isArray(rot) ? rot : rot.items || []).map(normEvent);
-    events.active = list.filter(e => e.start <= now && (!e.end || e.end > now));
-    events.upcoming = list.filter(e => e.start > now);
-    rotationLoaded = true;
-    log("rotation: active=" + events.active.length + " upcoming=" + events.upcoming.length);
-  } catch (e) { log("rotation: нет файла (" + e.message + ")"); }
-
-  document.getElementById("status").textContent = Object.keys(brawlers).length
-    ? "Бойцов: " + Object.keys(brawlers).length +
-      (rotationTime ? " · ротация от " + rotationTime.toLocaleString("ru-RU", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) : "")
-    : "Не удалось загрузить данные";
-  if (!Object.keys(brawlers).length) {
-    document.getElementById("warn").innerHTML =
-      '<div class="warn">Не загрузились бойцы. Откройте «Диагностику» внизу и пришлите текст Claude.</div>';
-  }
-  render();
-}
-
-// Официальный формат времени: "20261128T080000.000Z"
-function parseTime(s) {
-  if (!s) return 0;
-  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/.exec(s);
-  return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : Date.parse(s) || 0;
-}
-
-function normEvent(e) {
-  const ev = e.event || e;
-  return { id: ev.id, map: ev.map, mode: ev.mode, start: parseTime(e.startTime), end: parseTime(e.endTime) };
-}
-
-function findMap(idOrName) {
-  return mapsById[idOrName] || mapsByName[key(idOrName)] || null;
-}
-
-function picksFor(mapName, modeName) {
-  const want = [key(mapName), key(modeName)];
-  for (const k of Object.keys(PICKS)) if (want.includes(key(k))) return PICKS[k];
-  return null;
-}
-
-function pickHTML(name) {
-  const br = brawlers[key(name)] || {};
-  const img = br.img ? `<img src="${br.img}" alt="">` : `<img alt="">`;
-  return `<div class="pick">${img}${br.name || name}</div>`;
-}
-
-// Карты нет в базе (новая): "brawlBall" -> "Brawl Ball" и иконка режима от любой другой карты.
-function modeFromCode(code) {
-  if (!code) return {};
-  const name = String(code).replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(/^./, c => c.toUpperCase());
-  const same = Object.values(mapsById).find(x => x.gameMode && key(x.gameMode.name) === key(name));
-  return same ? same.gameMode : { name };
-}
-
-function mapCard(m, fallbackName, fallbackMode, end) {
-  const gm = (m && m.gameMode) || modeFromCode(fallbackMode);
-  const name = (m && m.name) || fallbackName || "?";
-  const mode = gm.name || fallbackMode || "";
-  const picks = picksFor(name, mode);
-  return `<div class="card">
-    <div class="mode">${gm.imageUrl ? `<img src="${gm.imageUrl}" alt="">` : ""}${mode}</div>
-    <h3>${name}</h3>
-    ${m && m.imageUrl ? `<img class="mapimg" src="${m.imageUrl}" alt="" loading="lazy">` : ""}
-    ${picks ? `<div class="picks">${picks.map(pickHTML).join("")}</div>`
-            : `<div class="note">Пиков для этой карты пока нет в таблице</div>`}
-    ${end ? `<div class="note">До ${new Date(end).toLocaleString("ru-RU", {weekday:"short", hour:"2-digit", minute:"2-digit"})}</div>` : ""}
-  </div>`;
-}
-
-function render() {
-  const el = document.getElementById("list");
-  if (tab === "ranked") {
-    el.innerHTML = RANKED_MAPS.length
-      ? RANKED_MAPS.map(n => mapCard(findMap(n), n)).join("")
-      : `<div class="card">Список карт рангового сезона пока пустой. Его нужно вписать вручную (Claude поможет).</div>`;
-    return;
-  }
-  if (!rotationLoaded) {
-    el.innerHTML = `<div class="card">Ротация карт ещё не скачана. Она появится после первого запуска задания «Обновить ротацию карт» на GitHub (нужен ключ API, см. README).</div>`;
-    return;
-  }
-  const list = events[tab] || [];
-  el.innerHTML = list.length
-    ? list.map(e => mapCard(findMap(e.id) || findMap(e.map), e.map, e.mode, tab === "active" ? e.end : e.start)).join("")
-    : `<div class="card">${tab === "upcoming"
-        ? "Официальный API показывает только карты, которые идут сейчас. Новые карты появятся во вкладке «Сейчас», как только начнутся."
-        : "Нет событий"}</div>`;
-}
-
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("nav button").forEach(x => x.classList.remove("on"));
-  b.classList.add("on"); tab = b.dataset.tab; render();
-});
-
-log("page loaded: " + location.href);
-load();
-</script>
+<script src="data/ratings.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
