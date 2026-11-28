@@ -140,6 +140,7 @@ let synergy = {};   // боец -> Set(союзники)
 let meta = {};      // боец -> число
 let beats = {};     // класс -> Set(классы)
 let classByMode = {};
+let pickOrderIdx = {}; // карта -> {early: Set, late: Set}
 
 function buildIndex() {
   const unknown = new Set();
@@ -163,6 +164,8 @@ function buildIndex() {
   for (const [b, v] of Object.entries(R.meta || {})) meta[bk(b)] = Number(v) || 0;
   for (const [c, list] of Object.entries(R.classBeats || {})) beats[c] = new Set(list);
   for (const [m, v] of Object.entries(R.classByMode || {})) classByMode[key(m)] = v;
+  for (const [mp, v] of Object.entries(R.pickOrder || {}))
+    pickOrderIdx[key(mp)] = { early: new Set((v.early || []).map(bk)), late: new Set((v.late || []).map(bk)) };
   if (brawlers.length) for (const r of rankedEntries()) if (!r.m) unknown.add("ранговая карта: " + r.map);
 
   if (unknown.size) {
@@ -176,8 +179,12 @@ function buildIndex() {
 function mapScore(b, mapName, modeName) {
   let t = tierIdx[key(mapName)];
   if (t && t[b.key] != null) return { pts: t[b.key], src: "map" };
-  t = tierIdx[key(modeName)];
-  if (t && t[b.key] != null) return { pts: t[b.key], src: "mode" };
+  const tm = tierIdx[key(modeName)];
+  // На карте есть тир-лист (в нём всегда 12 лучших), а бойца там нет — на этой
+  // карте он максимум средний, поэтому тир режима не выше B.
+  if (tm && tm[b.key] != null) return { pts: t ? Math.min(tm[b.key], TIER_PTS.B) : tm[b.key], src: "mode" };
+  // Тир-лист есть, а бойца в нём нет — его редко берут сильные игроки.
+  if (t || tm) return { pts: R.unlistedPts ?? 4, src: "unlisted" };
   const c = (classByMode[key(modeName)] || {})[b.cls];
   return { pts: c ?? 5, src: c == null ? "none" : "class" };
 }
@@ -194,8 +201,17 @@ function scoreFor(b, ctx) {
   let total = ms.pts;
   if (ms.src === "map") reasons.push("тир " + letterOf(ms.pts) + " на карте");
   else if (ms.src === "mode") reasons.push("тир " + letterOf(ms.pts) + " в режиме");
+  else if (ms.src === "unlisted") reasons.push("редко берут в ранговых");
   else if (ms.pts >= 8) reasons.push(CLASS_RU[b.cls] + " сильны в режиме");
   else if (ms.pts <= 4) reasons.push(CLASS_RU[b.cls] + " слабы в режиме");
+
+  const po = pickOrderIdx[key(ctx.mapName)];
+  if (po && ctx.enemies.length === 0) {
+    if (po.early.has(b.key)) { total += 1; reasons.push("безопасен первым пиком"); }
+    if (po.late.has(b.key)) { total -= 1.5; reasons.push("легко законтрить — лучше позже"); }
+  } else if (po && ctx.enemies.length >= 2 && po.late.has(b.key)) {
+    total += 0.5; reasons.push("хорош последним пиком");
+  }
 
   const m = meta[b.key] || 0;
   if (m) { total += m * 1.5; reasons.push(m > 0 ? "бафф" : "нерф"); }
