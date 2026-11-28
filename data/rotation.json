@@ -11,14 +11,14 @@
     }
   },
   {
-    "startTime": "20261127T200000.000Z",
-    "endTime": "20261128T200000.000Z",
+    "startTime": "20261128T200000.000Z",
+    "endTime": "20261129T200000.000Z",
     "slotId": 2,
     "event": {
-      "id": 15001284,
+      "id": 15001119,
       "mode": "soloShowdown",
       "modeId": 6,
-      "map": "Rice Field"
+      "map": "Kroket"
     }
   },
   {
@@ -33,25 +33,25 @@
     }
   },
   {
-    "startTime": "20261127T180000.000Z",
-    "endTime": "20261128T180000.000Z",
+    "startTime": "20261128T180000.000Z",
+    "endTime": "20261129T180000.000Z",
     "slotId": 4,
     "event": {
-      "id": 15001329,
-      "mode": "hotZone",
-      "modeId": 17,
-      "map": "Tread Carefully"
+      "id": 15001273,
+      "mode": "heist",
+      "modeId": 2,
+      "map": "Jedna"
     }
   },
   {
-    "startTime": "20261127T200000.000Z",
-    "endTime": "20261128T200000.000Z",
+    "startTime": "20261128T200000.000Z",
+    "endTime": "20261129T200000.000Z",
     "slotId": 5,
     "event": {
-      "id": 15001285,
+      "id": 15001138,
       "mode": "duoShowdown",
       "modeId": 9,
-      "map": "Rice Field"
+      "map": "Kroket"
     }
   },
   {
@@ -94,14 +94,14 @@
     }
   },
   {
-    "startTime": "20261127T160000.000Z",
-    "endTime": "20261128T160000.000Z",
+    "startTime": "20261128T160000.000Z",
+    "endTime": "20261129T160000.000Z",
     "slotId": 15,
     "event": {
-      "id": 15001395,
-      "mode": "bounty",
-      "modeId": 3,
-      "map": "Sudden Movements"
+      "id": 15001097,
+      "mode": "tagTeam",
+      "modeId": 24,
+      "map": "The Great Mighty Lou"
     }
   },
   {
@@ -116,25 +116,25 @@
     }
   },
   {
-    "startTime": "20261127T200000.000Z",
-    "endTime": "20261128T200000.000Z",
+    "startTime": "20261128T200000.000Z",
+    "endTime": "20261129T200000.000Z",
     "slotId": 39,
     "event": {
-      "id": 15001286,
+      "id": 15001142,
       "mode": "trioShowdown",
       "modeId": 38,
-      "map": "Rice Field"
+      "map": "Kroket"
     }
   },
   {
-    "startTime": "20261127T140000.000Z",
-    "endTime": "20261128T140000.000Z",
+    "startTime": "20261128T140000.000Z",
+    "endTime": "20261129T140000.000Z",
     "slotId": 41,
     "event": {
-      "id": 15001242,
+      "id": 15001064,
       "mode": "brawlArena",
       "modeId": 48,
-      "map": "Silver Highlands"
+      "map": "Knockout Grounds"
     }
   },
   {
@@ -160,14 +160,14 @@
     }
   },
   {
-    "startTime": "20261128T120000.000Z",
-    "endTime": "20261128T140000.000Z",
+    "startTime": "20261128T200000.000Z",
+    "endTime": "20261128T220000.000Z",
     "slotId": 55,
     "event": {
-      "id": 15000024,
-      "mode": "brawlBall",
-      "modeId": 5,
-      "map": "Backyard Bowl"
+      "id": 15001101,
+      "mode": "knockout5V5",
+      "modeId": 35,
+      "map": "Crescendo"
     }
   }
 ]
