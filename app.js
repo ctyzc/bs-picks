@@ -21,7 +21,8 @@ const TIER_PTS = { S: 10, A: 8, B: 6, C: 4, D: 2 };
 // ---------- Общее ----------
 const diag = [];
 const log = (s) => { diag.push(s); document.getElementById("diag").textContent = diag.join("\n"); };
-const key = (s) => String(s ?? "").trim().toLowerCase();
+// Сравнение имён без учёта регистра, апострофов и лишних пробелов ("Belle's Rock" = "Belles Rock").
+const key = (s) => String(s ?? "").toLowerCase().replace(/['’`]/g, "").replace(/\s+/g, " ").trim();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -61,7 +62,8 @@ async function load() {
     const m = await getJSON(API + "/maps");
     for (const x of m.list || []) {
       mapsById[x.id] = x;
-      if (!x.disabled || !mapsByName[key(x.name)]) mapsByName[key(x.name)] = x;
+      const k = key(x.name), old = mapsByName[k];
+      if (!old || better(x, old)) mapsByName[k] = x;
       if (x.gameMode && !modeInfo[x.gameMode.name]) modeInfo[x.gameMode.name] = x.gameMode;
     }
     log("maps: " + Object.keys(mapsById).length);
@@ -104,6 +106,23 @@ function normEvent(e) {
   const ev = e.event || e;
   return { id: ev.id, map: ev.map, mode: ev.mode, start: parseTime(e.startTime), end: parseTime(e.endTime) };
 }
+// Какая из одноимённых карт лучше: включённая, потом новее (больше номер).
+function better(a, b) { return a.disabled !== b.disabled ? !a.disabled : a.id > b.id; }
+
+// Карта по названию внутри режима ("Shooting Star" есть и в Bounty, и в Wipeout).
+function findMapInMode(name, mode) {
+  let best = null;
+  for (const m of Object.values(mapsById))
+    if (key(m.name) === key(name) && (!mode || key(m.gameMode && m.gameMode.name) === key(mode)) && (!best || better(m, best))) best = m;
+  return best;
+}
+
+// Ранговые карты из ratings.js: строка "Название" или { mode: "...", map: "..." }.
+function rankedEntries() {
+  return (R.rankedMaps || []).map(r => typeof r === "string" ? { map: r } : r)
+    .map(r => ({ ...r, m: findMapInMode(r.map, r.mode) }));
+}
+
 function findMap(idOrName) { return mapsById[idOrName] || mapsByName[key(idOrName)] || null; }
 
 // Карты нет в базе (новая): "brawlBall" -> "Brawl Ball" и иконка режима от любой другой карты.
@@ -144,7 +163,7 @@ function buildIndex() {
   for (const [b, v] of Object.entries(R.meta || {})) meta[bk(b)] = Number(v) || 0;
   for (const [c, list] of Object.entries(R.classBeats || {})) beats[c] = new Set(list);
   for (const [m, v] of Object.entries(R.classByMode || {})) classByMode[key(m)] = v;
-  for (const n of R.rankedMaps || []) if (brawlers.length && !mapsByName[key(n)]) unknown.add("карта: " + n);
+  if (brawlers.length) for (const r of rankedEntries()) if (!r.m) unknown.add("ранговая карта: " + r.map);
 
   if (unknown.size) {
     log("ratings.js — не найдены имена: " + [...unknown].join(", "));
@@ -240,9 +259,9 @@ function mapCard(m, fallbackName, fallbackMode, end) {
 
 function renderEvents(el) {
   if (tab === "ranked") {
-    const list = R.rankedMaps || [];
+    const list = rankedEntries();
     el.innerHTML = `<div class="grid">${list.length
-      ? list.map(n => mapCard(findMap(n), n)).join("")
+      ? list.map(r => mapCard(r.m, r.map, r.mode)).join("")
       : `<div class="card">Список карт рангового сезона пока пустой. Его нужно вписать в data/ratings.js (Claude поможет).</div>`}</div>`;
     return;
   }
@@ -395,11 +414,11 @@ function renderPicker() {
   if (!pickerMode) { ov.innerHTML = ""; document.body.style.overflow = ""; return; }
   document.body.style.overflow = "hidden";
   const modes = R.draftModes || Object.keys(MODE_RU);
-  const ranked = new Set((R.rankedMaps || []).map(key));
+  const ranked = new Set(rankedEntries().filter(r => r.m).map(r => r.m.id));
   const nowIds = new Set(events.active.map(e => e.id));
   const maps = Object.values(mapsById)
-    .filter(m => m.gameMode && m.gameMode.name === pickerMode && (!m.disabled || ranked.has(key(m.name))))
-    .sort((a, b) => (ranked.has(key(b.name)) - ranked.has(key(a.name))) || (nowIds.has(b.id) - nowIds.has(a.id)) || a.name.localeCompare(b.name));
+    .filter(m => m.gameMode && m.gameMode.name === pickerMode && (!m.disabled || ranked.has(m.id)) && findMapInMode(m.name, pickerMode) === m)
+    .sort((a, b) => (ranked.has(b.id) - ranked.has(a.id)) || (nowIds.has(b.id) - nowIds.has(a.id)) || a.name.localeCompare(b.name));
   ov.innerHTML = `<div class="overlay">
     <div class="ohead"><h2>Карта для драфта</h2><button class="close" data-act="pclose">Закрыть</button></div>
     <div class="modes">${modes.map(mn => {
@@ -409,7 +428,7 @@ function renderPicker() {
     }).join("")}</div>
     <div class="mgrid">${maps.map(m => `<button class="mb" data-act="pmap" data-id="${m.id}">
       <img src="${esc(m.imageUrl)}" alt="" loading="lazy">${esc(m.name)}<br>
-      ${ranked.has(key(m.name)) ? '<span class="tag r">ранговая</span>' : ""}${nowIds.has(m.id) ? '<span class="tag now">сейчас</span>' : ""}
+      ${ranked.has(m.id) ? '<span class="tag r">ранговая</span>' : ""}${nowIds.has(m.id) ? '<span class="tag now">сейчас</span>' : ""}
     </button>`).join("") || '<div class="note">Нет карт этого режима</div>'}</div>
   </div>`;
 }

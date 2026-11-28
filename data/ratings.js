@@ -6,9 +6,34 @@
 window.RATINGS = {
 
   // Карты текущего рангового сезона (раз в сезон). Показываются во вкладке
-  // «Рейтинг» и первыми в выборе карты для драфта.
+  // «Рейтинг» и первыми в выборе карты для драфта. Режим нужен, потому что
+  // одно название бывает в разных режимах.
+  // Источник: brawlbetter.com/ranked-maps (по реальным ранговым боям), 28.11.2026.
   rankedMaps: [
-    // "Hard Rock Mine",
+    { mode: "Gem Grab",   map: "Undermine" },
+    { mode: "Gem Grab",   map: "Double Swoosh" },
+    { mode: "Gem Grab",   map: "Hard Rock Mine" },
+    { mode: "Gem Grab",   map: "Gem Fort" },
+    { mode: "Brawl Ball", map: "Pinball Dreams" },
+    { mode: "Brawl Ball", map: "Triple Dribble" },
+    { mode: "Brawl Ball", map: "Sneaky Fields" },
+    { mode: "Brawl Ball", map: "Center Stage" },
+    { mode: "Heist",      map: "Hot Potato" },
+    { mode: "Heist",      map: "Bridge Too Far" },
+    { mode: "Heist",      map: "Safe Zone" },
+    { mode: "Heist",      map: "Kaboom Canyon" },
+    { mode: "Bounty",     map: "Shooting Star" },
+    { mode: "Bounty",     map: "Hideout" },
+    { mode: "Bounty",     map: "Layer Cake" },
+    { mode: "Bounty",     map: "Dry Season" },
+    { mode: "Knockout",   map: "New Horizons" },
+    { mode: "Knockout",   map: "Flaring Phoenix" },
+    { mode: "Knockout",   map: "Out in the Open" },
+    { mode: "Knockout",   map: "Belle's Rock" },
+    { mode: "Hot Zone",   map: "Dueling Beetles" },
+    { mode: "Hot Zone",   map: "Ring of Fire" },
+    { mode: "Hot Zone",   map: "Parallel Plays" },
+    { mode: "Hot Zone",   map: "Open Business" },
   ],
 
   // Режимы, которые можно выбрать в драфте.
