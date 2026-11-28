@@ -164,8 +164,16 @@ function pickHTML(name) {
   return `<div class="pick">${img}${br.name || name}</div>`;
 }
 
+// Карты нет в базе (новая): "brawlBall" -> "Brawl Ball" и иконка режима от любой другой карты.
+function modeFromCode(code) {
+  if (!code) return {};
+  const name = String(code).replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(/^./, c => c.toUpperCase());
+  const same = Object.values(mapsById).find(x => x.gameMode && key(x.gameMode.name) === key(name));
+  return same ? same.gameMode : { name };
+}
+
 function mapCard(m, fallbackName, fallbackMode, end) {
-  const gm = (m && m.gameMode) || {};
+  const gm = (m && m.gameMode) || modeFromCode(fallbackMode);
   const name = (m && m.name) || fallbackName || "?";
   const mode = gm.name || fallbackMode || "";
   const picks = picksFor(name, mode);
@@ -193,7 +201,7 @@ function render() {
   }
   const list = events[tab] || [];
   el.innerHTML = list.length
-    ? list.map(e => mapCard(findMap(e.map) || findMap(e.id), e.map, e.mode, tab === "active" ? e.end : e.start)).join("")
+    ? list.map(e => mapCard(findMap(e.id) || findMap(e.map), e.map, e.mode, tab === "active" ? e.end : e.start)).join("")
     : `<div class="card">${tab === "upcoming"
         ? "Официальный API показывает только карты, которые идут сейчас. Новые карты появятся во вкладке «Сейчас», как только начнутся."
         : "Нет событий"}</div>`;
