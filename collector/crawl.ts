@@ -96,3 +96,7 @@ for (const k of new Set([...Object.keys(old), ...Object.keys(trial)])) {
 writeFileSync(tf, JSON.stringify(old));
 console.log(JSON.stringify({ stop: stop || 'время вышло', added: store.added, dup: store.dup, queue: known.size, ...counters, avgMs: Math.round(counters.ms / Math.max(1, counters.ok)) }));
 if (stop && !store.added) process.exit(1);
+
+// Каталог: актуальные бойцы, названия способностей, снаряжение (id 16000000+).
+const cat = await get<{ items: unknown[] }>('/brawlers').catch(() => null);
+if (cat?.items?.length) writeFileSync(`${DATA}/catalog.json`, JSON.stringify(cat.items));
