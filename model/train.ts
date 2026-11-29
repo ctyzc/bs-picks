@@ -1,0 +1,84 @@
+import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { readRows, type MapInfo } from '../collector/store.ts';
+import { fit, score, PRIORS, type Sample, type Priors } from './fit.ts';
+
+const DIR = process.env.DATA_DIR ?? '.data';
+const maps: MapInfo[] = JSON.parse(readFileSync(`${DIR}/maps.json`, 'utf8'));
+const patches: { date: string; name: string }[] = JSON.parse(readFileSync(new URL('../knowledge/patches.json', import.meta.url), 'utf8'));
+const lastPatch = patches.map((p) => p.date).sort().at(-1)!;
+const rows = [...readRows(DIR)];
+const now = Date.now();
+const ids = [...new Set(rows.flatMap((r) => [...r.a, ...r.b]))].sort((x, y) => x - y);
+const ix = new Map(ids.map((id, i) => [id, i]));
+const modes = [...new Set(maps.map((m) => m.mode))].sort();
+const n = ids.length, d = { n, modes: modes.length, maps: maps.length };
+
+const samples: (Sample & { h: number })[] = [];
+const byMode = modes.map(() => 0), byMap = maps.map(() => 0), byRank: Record<string, number> = {};
+let k = 0;
+for (const r of rows) {
+  if (r.winsA === r.winsB) continue;
+  const age = (now - Date.parse(r.day)) / 864e5;
+  const w = Math.pow(0.5, age / 10) * (r.day < lastPatch ? 0.15 : 1) * (r.rank >= 13 ? 1 : 0.6);
+  // каждая десятая запись — контрольная; порядок записей не связан с исходом
+  samples.push({ map: r.map, mode: modes.indexOf(maps[r.map].mode), a: r.a.map((i) => ix.get(i)!), b: r.b.map((i) => ix.get(i)!), y: r.winsA > r.winsB ? 1 : 0, w, h: k++ % 10 });
+  byMode[modes.indexOf(maps[r.map].mode)]++; byMap[r.map]++;
+  const rk = r.rank >= 19 ? 'masters' : r.rank >= 16 ? 'legendary' : r.rank >= 13 ? 'mythic' : 'diamond';
+  byRank[rk] = (byRank[rk] ?? 0) + 1;
+}
+if (samples.length < 1000) { console.log('Мало данных для обучения:', samples.length); process.exit(0); }
+const tr = samples.filter((s) => s.h), te = samples.filter((s) => !s.h);
+
+// Базовый вариант: только сила бойцов на карте, без пар.
+const base = score(fit(tr, d, PRIORS, { pairs: false }), te, false);
+const scale = (c: number): Priors => ({ ...PRIORS, sG: PRIORS.sG * c, sM: PRIORS.sM * c, mG: PRIORS.mG * c, mM: PRIORS.mM * c });
+let best = { c: 0, ...base };
+for (const c of [0.5, 1, 1.5]) {
+  const s = score(fit(tr, d, scale(c)), te);
+  console.log('пары ×' + c, s.logloss.toFixed(5), s.acc.toFixed(4));
+  if (s.logloss < best.logloss) best = { c, ...s };
+}
+console.log('только сила:', base.logloss.toFixed(5), base.acc.toFixed(4), 'лучшее c =', best.c, 'контроль', te.length);
+const f = fit(samples, d, best.c ? scale(best.c) : PRIORS, { pairs: best.c > 0 });
+
+// Счётчики: карта×боец, пары, баны.
+const N = n * n, mp = maps.length;
+const pick = new Uint32Array(mp * n), win = new Float64Array(mp * n), ban = new Uint32Array(mp * n);
+const vs = new Uint32Array(modes.length * N), wi = new Uint32Array(modes.length * N);
+for (const r of rows) {
+  const M = modes.indexOf(maps[r.map].mode) * N, A = r.a.map((i) => ix.get(i)!), B = r.b.map((i) => ix.get(i)!);
+  for (const i of A) { pick[r.map * n + i]++; if (r.winsA > r.winsB) win[r.map * n + i]++; }
+  for (const i of B) { pick[r.map * n + i]++; if (r.winsB > r.winsA) win[r.map * n + i]++; }
+  for (const i of A) for (const j of B) { vs[M + i * n + j]++; vs[M + j * n + i]++; }
+  for (const t of [A, B]) for (const i of t) for (const j of t) if (i !== j) wi[M + i * n + j]++;
+  for (const b of r.bans) { const q = ix.get(b); if (q !== undefined) ban[r.map * n + q]++; }
+}
+const stat: Record<string, number[]> = {};
+for (const file of existsSync(`${DIR}/stats`) ? readdirSync(`${DIR}/stats`) : [])
+  for (const [key, v] of Object.entries(JSON.parse(gunzipSync(readFileSync(`${DIR}/stats/${file}`)).toString()) as Record<string, number[]>)) {
+    const id = key.split(':')[1]; const c = (stat[id] ??= [0, 0, 0, 0, 0, 0]); v.forEach((x, i) => (c[i] += x));
+  }
+
+const Q = 250; // шаг квантования логита
+const b64 = (a: ArrayBufferView) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
+const i8 = (a: Float32Array) => b64(Int8Array.from(a, (v) => Math.max(-127, Math.min(127, Math.round(v * Q)))));
+const u16 = (a: Uint32Array) => b64(Uint16Array.from(a, (v) => Math.min(65535, v)));
+const trial: Record<string, [number, number]> = existsSync(`${DIR}/trial.json`) ? JSON.parse(readFileSync(`${DIR}/trial.json`, 'utf8')) : {};
+const catalog = existsSync(`${DIR}/catalog.json`) ? JSON.parse(readFileSync(`${DIR}/catalog.json`, 'utf8')) : null;
+const days = [...new Set(rows.map((r) => r.day))].sort();
+writeFileSync(`${DIR}/model.json`, JSON.stringify({
+  v: 1, built: new Date(now).toISOString(), patch: patches.find((p) => p.date === lastPatch), q: Q, ids, modes,
+  maps: maps.map((m, i) => ({ ...m, n: byMap[i] })),
+  str: Array.from({ length: mp }, (_, m) => Array.from({ length: n }, (_, i) => +(f.g[i] + f.m[modes.indexOf(maps[m].mode) * n + i] + f.p[m * n + i]).toFixed(3))),
+  pick: Array.from({ length: mp }, (_, m) => [...pick.subarray(m * n, (m + 1) * n)]),
+  win: Array.from({ length: mp }, (_, m) => [...win.subarray(m * n, (m + 1) * n)]),
+  ban: Array.from({ length: mp }, (_, m) => [...ban.subarray(m * n, (m + 1) * n)]),
+  synG: i8(f.sG), synM: i8(f.sM), matG: i8(f.mG), matM: i8(f.mM), nVs: u16(vs), nWith: u16(wi),
+  stat: Object.fromEntries(Object.entries(stat).map(([id, c]) => [id, c.slice(1).map((x) => +(x / Math.max(1, c[0])).toFixed(2))])),
+  trial: Object.entries(trial).filter(([, [c, b]]) => c >= 8 && b / c >= 0.08 && b >= 2).sort((x, y) => y[1][1] - x[1][1]).slice(0, 8).map(([id]) => +id),
+  catalog,
+  info: { sets: samples.length, from: days[0], to: days.at(-1), byRank, byMode: Object.fromEntries(modes.map((m, i) => [m, byMode[i]])),
+    test: { n: te.length, base: { logloss: base.logloss, acc: base.acc }, model: { logloss: best.logloss, acc: best.acc, pairs: best.c }, calib: best.calib } },
+}));
+console.log('модель готова:', samples.length, 'драфтов,', n, 'бойцов,', mp, 'карт');

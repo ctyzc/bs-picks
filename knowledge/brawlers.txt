@@ -1,0 +1,112 @@
+# id~класс~дальность~черты~пассивка1~пассивка2~гаджет1~гаджет2. Порядок способностей как в API.
+# класс: T танк, A убийца, S снайпер, R метатель, C контроль, D урон, U поддержка. Дальность 1 ближняя … 4 очень дальняя.
+# способность: «база теги: текст». База 1–3 — общая полезность (оценка), теги — когда она нужнее. Механика: вики и патчноуты, 29.11.2026.
+0~D~3~cc,wallbreak,burst,kb~2 dive,slow,cc: супер замедляет врагов~2 heal,tank: лечит при низком здоровье~3 eng,esc,mob: рывок с перезарядкой~2 far,burst: узкий и дальний залп
+1~D~3~wallbreak,pierce,dps~2 mob,far: быстрее ходит~2 far,dps: дальше и быстрее пули~2 slow,burst,dive: два быстрых выстрела с замедлением~2 wb,wall: пуля ломает стены
+2~T~2~dash,wallbreak,burst~2 dps,tank,eng: быстрее перезарядка при низком здоровье~2 shield,eng: щит при низком здоровье~2 heal: лечит за попадание~2 slow,stun,eng: замедляет, а замедленных оглушает
+3~S~4~wallbreak,area,burst~2 wb,area,heist: больше ракет в супере~3 far,dps,ammo: четвёртый патрон~3 esc,dive,kb: прыжок от врагов~2 wb,wall,burst: мега-ракета ломает стены
+4~D~4~wallshot,pierce,dps~3 wall,burst: сильнее после отскока~1 esc,mob: быстрее при низком здоровье~2 cover,open,dive: автомат-укрытие с пулями~2 wall,burst: пуля делится на три
+5~D~3~slow,area,burst~2 heal,area: лечится уроном супера~3 dive,burst,wall: шипы летят по дуге~2 burst,dive: ряд шипов в упор~3 heal,team,cover,open: кактус-укрытие лечит команду
+6~R~3~throw,area~2 heal: лечится за атаку~3 dps,area,tank: больше урона от луж~2 dive,slow: замедляющая лужа вокруг себя~2 heal,team: лечащие лужи себе и команде
+7~C~3~spawn,wallshot~2 spawn,heal: чинит турель выстрелами~3 spawn,area,group: выстрелы турели отскакивают~2 slow,dive,spawn: турель замедляет вокруг~2 dps,spawn,heist: турель стреляет вдвое быстрее
+8~D~2~spawn,pierce~2 heal,spawn: взаимное лечение с медведем~2 dps,spawn,heist: медведь бьёт быстрее~3 stun,dive,spawn: медведь оглушает вокруг~2 shield,spawn: щит медведю
+9~R~3~throw,wallbreak,burst,kb~2 esc,mob,wall: прыжки на своих взрывах~2 burst,wb: сильнее супер~2 dive,mob,burst: спин с динамитом и скоростью~3 stun,dive,burst: оглушающая шашка
+10~T~1~jump,wallbreak,kb~2 burst,tank: супер поджигает~2 mob,eng: быстрее после супера~3 eng,dive: бросок врага через себя~2 shield,eng,far: щит гасит пули
+11~A~1~dash,heal,pierce~2 heal: лечение за убийство~3 eng,mob,burst: быстрее заряжается длинный рывок~2 burst,dive,ammo: удар вокруг себя~3 eng,esc,wall: проход через стены и неуязвимость
+12~A~3~jump,ah,poison~3 shield,team,dive: отравленные бьют слабее~2 burst,far: добивает раненых~2 burst,shield: взрыв яда и щит~3 slow,dive,far: замедляющий кунай
+13~U~3~heal,pierce,wallshot~3 team,heal: атака лечит сильнее~1 burst: супер наносит урон~2 heal,team: лечение со временем~3 acc,team: снимает и блокирует контроль
+14~C~3~area,kb,stun~2 bush,reveal: дальше видит в кустах~3 stun,dive,area: мины оглушают~2 super,area: тотем заряжает супер~2 burst,area: подрыв мин лучами
+15~S~4~jump,burst~2 bush,far,burst: сильнее издалека из кустов~3 far,ammo: возврат патронов за попадание~3 dive,kb: отталкивает ближайшего врага~2 far,burst: самонаводящаяся пуля
+16~U~3~heal,spawn,area~2 heal,team: лечит за попадания~2 area,dps,dive: станция бьёт врагов~2 heal,team: мгновенное лечение от станции~2 ammo,dive,tank: забирает патроны у врага
+17~D~3~pull,wallbreak,pierce~2 spawn,burst,eng: тень добивает после супера~2 heal,team: лечащая тень~2 reveal,bush: видит всех в кустах~3 spawn,dive,cover: три тени отвлекают врага
+18~T~2~dash,shield,burst~2 shield,eng: щит после рывка~2 dps,eng: быстрая перезарядка после рывка~2 burst,super,dive: залп вокруг и заряд супера~2 slow,eng,dive: замедляющая лужа
+19~C~3~spawn,area,throw~2 area,group: шире разлёт монет~2 dive,kb: пушка отталкивает при установке~2 cover,open,burst: бочка-укрытие~2 area,spawn,wall: ядро в каждого врага
+20~T~2~stun,wallbreak,pierce~2 burst,eng: сильнее после убийства~3 tank,shield: больше здоровья~3 acc,eng: иммунитет к контролю~3 eng,pull: притягивает врагов
+21~C~3~pull,wallshot~2 heal,team: лечит союзников рядом~2 burst,tank: супер наносит урон~3 dive,kb,heal: отталкивает и лечит~2 far,burst: самонаводящиеся снаряды
+22~R~3~throw,area,spawn~2 heal: раньше лечится~3 ammo,dps,area: быстрее перезарядка~2 area,wall: вдвое больше мин~3 dive,kb,shield: щит и взрыв вокруг
+23~A~4~invis,burst~2 mob,eng: быстрее в невидимости~2 heal,esc: лечится в невидимости~2 cover,eng: клон отвлекает~2 team,area,bush: зона невидимости
+24~T~1~shield,bush~2 heal,bush: лечится в кустах~2 burst,eng,tank: больше урона под супером~2 bush,open: сажает кусты вокруг~3 slow,bush,eng: замедляет всех в кустах
+25~D~3~pierce,dash,wallshot~3 dps,ammo,far: кирка летает быстрее~2 shield,eng: щит во время супера~2 area,dps,tank: горячие камни~3 mob,esc,eng: притягивается за киркой
+26~T~1~kb~2 mob,eng: быстрее с полным зарядом~3 shield,eng: щит с полным зарядом~2 heal,eng: лечится со временем~2 slow,area,eng: замедляющая жвачка
+27~D~4~spawn,dps~3 dps,area,team,heist: сильнее и шире бустер~2 mob,far: быстрее у бустера~2 esc,dive: телепорт к бустеру~3 burst,tank,heist: тройной залп
+28~C~2~invis,area,pierce~2 area,dps: буря наносит урон~3 heal,team: буря лечит команду~2 heal: сон восстанавливает здоровье~3 stun,dive,eng: усыпляет врагов
+29~S~4~slow,burst~3 far,burst: второй шанс на усиленный выстрел~2 shield,dive: щит с усиленным выстрелом~3 dive,slow: замедляющий улей~2 dive,burst: пчёлы по спирали
+30~C~2~slow,area,pierce~3 dps,tank: каждый тик сильнее~2 heal,dive: лечится уроном супера~3 dive,kb: отталкивает врагов~2 wall,area: бьёт сквозь стены
+31~C~3~spawn,wallshot~2 burst,wall: сильнее после отскока~2 spawn,area: сильнее носильщики~1 spawn: усиливает носильщика~3 spawn,area,far: носильщик в конце выстрела
+32~U~3~dash,mob~2 mob,team: дольше ускорение~2 dps,ammo: быстрее перезарядка на ходу~3 esc,dive,mob: рывок с неуязвимостью~2 esc,heal: возврат на место со здоровьем
+34~T~1~pull,wallshot~2 tank,dive: возвращает часть урона~3 shield,tank: всегда меньше урона~2 mob,eng: ускорение~2 wall,cover: чинит стены
+35~C~3~kb,area~2 stun,wall,dive: оглушает о стены~3 slow,dive,far: атака замедляет~3 cover,far,area: стена ветра отводит пули~2 dive,area: смерч не пускает врагов
+36~S~3~wallbreak,burst,wallshot~2 burst,far: Пип сильнее издалека~2 shield: щит, пока летит Пип~2 eng,mob: телепорт к Пипу~3 shield,far,burst: возвращает снаряд
+37~R~2~throw,wallmake,wallshot~2 area,burst: больше радиус взрыва~2 bush,shield: щит в кустах~2 heal,bush: лечится за куст~3 super,wall,cover,dive: возвращает супер
+38~D~2~jump,kb,wallshot~2 wall,burst: делится о стены~3 super,eng: начинает с супером~2 super: быстрее копит супер~2 shield,far: гасит снаряд и даёт патроны
+39~D~3~dash,pierce,antitank~3 stun,eng,tank: толкает врагов супером~2 shield,eng: щит от супера~3 stun,dive: гипнотизирует врага~2 heal,tank: лечащие выстрелы
+40~C~3~area,dps,pierce~2 slow,area: лужи замедляют~3 ammo,dps,area: патроны за горение~2 area,wall: бочка с огнём~2 dive,burst: огненные шары вокруг
+41~C~4~stun,slow,area~2 burst,tank: больше урона по замёрзшим~2 shield,dive: замёрзшие бьют слабее~3 dive,shield: неуязвимость на месте~3 stun,dive,area: снежок с заморозкой
+42~U~4~heal,throw~3 ah,heal,tank: супер режет лечение врагов~2 pierce,group,team: выстрел пробивает~3 heal,dive: лечит себя~2 team,burst,group: три дротика сразу
+43~A~1~jump,heal~2 burst,eng: урон при приземлении~3 heal,eng,tank: лечится сильнее~3 eng,wall,mob: прыжок за шарфом~2 shield,eng: щит
+44~U~3~wallshot,spawn~2 wb,burst: супер ломает стены~2 team,shield: здоровье команде~3 cover,open,dive: мешки-укрытия~2 burst,area: ракеты по врагу
+45~A~3~dash,burst~2 mob,far: длиннее рывок~3 heal,eng: лечится за рывок~2 mob,team: ускоритель для команды~3 wb,wall: рывок ломает стены
+46~S~4~mark,wallshot~2 shield,far: щит за попадание~2 ammo,tank,dps: отмеченный не перезаряжается~2 dive,slow: ловушка~2 wall,burst: отскок от стен
+47~C~3~area,slow~2 group,burst: сильнее по группе~2 slow,area: замедление от супера~2 far,burst: дальше и сильнее~3 reveal,bush,slow: видит в кустах и замедляет
+48~R~3~throw,wallbreak,burst~3 mob,esc: быстрее с супером~2 burst,far: сильнее на краях взрыва~2 reveal,bush,team: видит в кустах~3 burst,area: тройной бросок
+49~A~1~dash,stun~3 stun,eng: дольше минимальное оглушение~2 super,eng: шире зона заряда~3 eng,super,esc: мгновенный супер~2 reveal,bush: видит в кустах
+50~C~3~pierce,burst,wallbreak~3 dps,burst,tank: четвёртая волна монет~2 heal: восполняет здоровье~2 wb,wall,dive,kb: копилка ломает стены~2 area,far: дождь монет
+51~T~2~spawn,pierce~3 eng,burst: вдвое больше ярости~2 dps,tank: быстрее перезарядка в ярости~3 heal: лечится за ярость~2 eng,burst: мгновенная ярость
+52~D~4~shield,kb~2 shield,esc: щит после потери меха~2 heal,tank: мех лечится супером~2 heal,team: лечит мех~2 burst,super: выстрел мехом
+53~D~3~spawn,dps~3 burst,tank: последний патрон сильнее~2 heal,team: клон лечит~2 shield,cover: клон держит урон~2 esc,heal: обмен местами
+54~A~2~dash,burst~3 eng,super: новый супер за убийство~2 shield,far: щит от снаряда~2 area,dive: попкорн вокруг~3 stun,eng,dive: оглушает вокруг
+56~D~4~water,spawn~2 far,burst: большое яйцо первым~2 spawn,far: птенец за попадание~3 esc,dive,water: прыжок вперёд~2 heal,team: птенцы лечат
+57~S~3~jump,esc~2 reveal,bush: видит кусты в полёте~3 far,dps: быстрее прицел~2 dive,area: колонка бьёт вокруг~3 esc,dive: прыжок назад
+58~S~3~jump,burst~2 eng: дальше прыжок~2 far,group: пуля делится~3 mob,dps: скорость и перезарядка~2 eng,kb,dive: рывок с отталкиванием
+59~C~3~silence~3 silence,eng,dive: дольше молчание~2 dps,burst: четвёртый снаряд~2 area,silence: звезда-ловушка~2 area,burst,wall: взрывной выстрел
+60~A~1~dash,pull~3 heal,eng: лечится за перчатки~2 super: сам копит супер рядом с врагами~3 pull,eng: притягивает к перчаткам~2 kb,dive: отталкивает у перчаток
+61~U~4~shield,heal,kb~2 heal,team: сильнее духи~2 burst,team: урон тому, кто под щитом~1 burst,area: взрывает духов~3 dive,kb: дух отталкивает
+62~T~2~shield,burst~2 burst,team: урон за союзников рядом~3 acc,shield: щит и иммунитет под супером~2 heal,team: лечит союзников~3 pull,eng,dive: притягивает врагов
+63~D~3~burst,wallbreak,stun~2 far,burst: сильнее первый бубенец~2 super,dps: быстрее копит супер~3 dive,cc: коробка с сюрпризом~2 mob,ammo,heal: случайный бафф
+64~U~3~pull,wallshot~2 shield,far: щит с полным здоровьем~2 heal,team: порталы лечат~3 pull,eng: притягивает врага~2 wb,wall,kb: рояль ломает стены
+65~S~4~pierce,wallshot~3 far,burst: дальше за попадания~2 burst,wall: шире супер~3 slow,dive: замедляющая карамель~2 wall,pierce,far: пуля сквозь стены
+66~D~4~mark,water~2 burst,team: дольше метки~3 shield,tank,eng: меньше урона без ног~2 super,esc,eng: мгновенный супер~2 burst,far: урон по меткам
+67~C~3~throw,control~2 ammo,dive: враг медленнее перезаряжается~2 eng,area: быстрее ведёт врага~3 burst,area: яд сразу~3 dive,esc: неуязвимость на месте
+68~S~3~kb,burst~3 far,burst: сильнее на краю дальности~2 slow,dive: супер замедляет~3 esc,dive,stun: рывок с оглушением~2 burst,ammo: патрон и урон
+69~T~2~area,heal~2 mob,eng: быстрее при заряде~3 wall,shield: меньше урона у стены~2 slow,eng: замедляет~3 shield,eng: щит
+70~A~2~silence,dash~3 burst,tank: второй гриб сильнее~2 heal,eng: грибы в мире теней~3 eng,esc,wall: прыжок~2 silence,dive: гриб запрещает атаку
+71~U~1~heal,revive~2 heal,team: полное здоровье при возрождении~3 heal,eng: лечится атакой~2 heal,team: двойное лечение~3 burst,tank: двойной урон
+72~D~3~burst,wallbreak,kb~2 burst,dps: тратит меньше жара супером~3 shield,tank,far: меньше урона с жаром~3 burst,dps,tank: горящие печенья~2 heal,team: лечит команду
+73~C~2~dash,wallshot~2 slow,dive,area: столб замедляет~3 ammo,eng: рывок забирает патроны~2 super,mob: возвращает полсупера~3 wall,mob,heist: рывок сквозь стены
+74~C~3~control,pierce~2 tank,burst: кокон снимает здоровье~2 slow,area: слизь замедляет~3 spawn,dive,cover: три паука~2 esc,dive,heal: прячется в кокон
+75~A~1~jump,wallshot~3 ammo,eng: крадёт патроны~2 heist,spawn: двойной урон сейфу и питомцам~2 slow,far: три замедляющих снаряда~2 eng,far: дальше прыжок
+76~U~1~stun,jump,heal~0 x: работает только с кубами силы, в рейтинге бесполезна~3 team,heal: дольше на союзнике~2 super,bush,esc: невидимость и заряд~2 heal,team: лечит себя и союзника
+77~R~3~throw,spawn~3 shield,dive: часть урона берёт Лори~2 ammo,dps: патроны за урон Лори~2 burst,dive: меняются атаками~2 esc,dive,heal: меняются местами
+78~A~3~dash,burst~3 mob,eng: быстрее с нотами~2 burst,dps: ноты держатся дольше~2 burst,far: шире круг нот~3 shield,eng: щит за ноты
+79~S~4~water,poison~2 heal,area: лечится в зоне~2 water,mob: быстрее над водой~3 esc,dive,heal: взлёт с лечением~2 wall,pierce: стрела сквозь стены
+80~T~2~shield,pierce~2 tank,burst,team: метка на враге~3 heal,eng: лечится супером~2 kb,eng,dive: подбрасывает врага~3 shield,eng: переживает смертельный удар
+81~A~1~dash,silence~2 burst,eng: сильнее после телепорта~2 mob,eng: быстрее рядом с врагом~3 esc,eng: уход в мир теней~2 wall,eng: супер через стены
+82~U~2~throw,heal,dash~2 ammo,dps: быстрее перезарядка на луже~2 slow,dive: лужи замедляют~3 dive,kb,heal: отталкивает и лечит~2 area,heal: большая лужа
+83~D~3~dps,pierce~3 super,burst: токены на старте~2 ammo,burst: патроны за убийство~2 super,burst: быстрее растёт~3 esc,dive,ammo: рывок и патрон
+84~D~3~dash,burst,wallshot~2 area,wall,group: больше осколков~2 mob,eng: быстрее под землёй~3 super: быстрее копит супер~2 wb,eng,kb: рывок ломает стены
+85~A~1~dash,heal,pierce~2 burst,far: шире разрез супера~2 shield,far: щит от удара~3 eng,mob,heal: рывок в каждой атаке~2 heal,tank: возвращает здоровье
+86~A~1~wallshot,water,dash~2 mob,eng: быстрее за точные удары~3 shield,eng: меньше урона под супером~2 burst,far: дальше удар~3 stun,eng,dive: прыжок и страх
+87~R~2~throw,water,spawn~2 spawn,shield: щит кукле~2 slow,spawn,dive: кукла замедляет~3 burst,slow,far: все эффекты сразу~2 bush,water,shield: бафф от местности
+89~C~3~wallshot,control~2 burst,wall: больше урона сквозь стены~2 dps,team,ammo: быстрее перезарядка в зоне~3 control,dive,area: клетка из кубиков~3 dive,kb,stun: отбрасывает вокруг
+90~T~2~dash,control,pierce~2 wall,mob: быстрее у стен~3 shield,eng: щит после супера~2 eng,dive,stun: прыжок с гипнозом~3 stun,eng: атака гипнотизирует
+91~D~3~stun,pierce~2 area,burst: супер поджигает~3 slow,dive: возврат замедляет~2 area,dps,heist: огонь у булав~3 slow,dive,area: ледяная зона
+92~C~3~control~2 dps,tank,ammo: враг медленнее перезаряжается~2 area,team: дольше супер~3 esc,ammo: возврат на точку~2 stun,dive: замораживает врага
+93~U~3~heal,mob~2 mob,team: быстрее рядом со своими~3 burst,group,pierce: сильнее за каждую пробитую цель~2 burst,dive: урон вокруг и смена режима~3 slow,dive: замедление вокруг
+94~A~1~dash,invis~2 slow,eng: точный удар замедляет, взрыв меток бьёт рядом~2 ammo,eng: буря забирает патроны, гаджеты дольше~2 heal,mob: лечение или скорость при смене~3 invis,esc,eng: невидимость или рывок
+95~A~1~dash,water,invis~2 heal: раньше лечится в ярости~3 dps,eng,tank: быстрее перезарядка в ярости~3 heal,eng: атака лечит~2 mob,eng: ярость сразу
+96~T~1~dash,area~3 shield,area,dive: враги на муравьях слабее~2 reveal,bush: видит врагов в кустах~3 area,mob,eng: сразу много муравьёв~2 heal,far: лечится от снаряда
+97~D~3~dash,kb~3 heal,eng: третий удар лечит~2 stun,eng: супер обездвиживает~3 cover,far,shield: ветер гасит снаряды~2 super,burst: быстро возвращает супер
+98~C~3~area,delay~2 slow,area: супер замедляет~3 burst,dps: следующий удар сильнее~2 dive,burst: молнии по ближайшему~2 esc,mob,wall: телепорт к удару
+99~S~4~wallshot,burst~2 slow,dive: последний патрон замедляет~2 mob,far: быстрее за гильзу~3 burst,ammo: гильза и патрон~2 shield,dive: щит из гильз
+100~A~1~dash,spin~2 super,eng: быстрее супер без урона~3 heal,eng: лечится телепортом~2 super,far: шире зона заряда~2 invis,team,bush: шатёр невидимости
+101~U~3~heal,fear~3 team,shield,burst: слабее враг, сильнее союзник~2 heal,tank: лечится уроном~3 esc,dive,heal: рывок с лечением~2 burst,team: двойной урон и лечение
+102~C~3~spawn,area~2 mob,spawn: быстрее тени~3 spawn,far: больше попаданий для теней~3 slow,spawn,dive: тень и замедление~2 heal,spawn: возвращает и лечит теней
+103~D~2~poison,spawn~2 spawn,group: змея с места смерти врага~3 tank,burst: яд по здоровью врага~3 area,tank: ядовитые лужи~2 dive,kb,cover: ваза отталкивает
+104~T~1~jump,control,kb~3 stun,wall,eng: оглушает о стены~2 eng,burst: полный заряд в супере~2 heal,team: лечащий микрофон~2 cover,wall,far: стена колонок
+105~A~2~dash,pierce,heal~3 burst,eng: сильнее в бою мечом~2 heal,team: атака лечит союзников~2 mob,wall,team: полёт над стенами~3 heal,eng,esc: снаряд с телепортом
+106~T~1~dash,shield~2 kb,eng: отталкивает на скорости~3 acc,eng,mob: иммунитет к контролю~3 shield,eng: щит от скорости~2 wb,wall,eng: прыжок ломает стены
+107~A~3~dash,burst~3 burst,super: больше рыбы за удар~2 mob,eng: быстрее за попадание~3 heal: лечится рыбой~3 stun,dive,eng: сеть обездвиживает
+108~U~3~shield,water,spawn~3 slow,dive,area: турбина замедляет врагов~2 spawn,shield: крепче турбина~2 esc,mob,water: прыжок~3 ah,slow,heal: замедляет и запрещает лечение
+109~C~3~area,control~2 dps,far: быстрее орбита~3 ammo,burst: патроны за супер~3 dive,kb: отбрасывает врагов~3 reveal,bush,dive: видит зону и запрещает рывки
+110~D~3~spawn,burst~2 super,far: гусеницы ползут к Винсу~3 heal: лечится за мотыльков~2 area,group,burst: горячий кофе~3 super,burst: вдвое больше мотыльков
+111~R~3~throw,jump,area~2 heal,eng: супер лечит~3 slow,dive,area: края атаки замедляют~3 burst,area: две лягушки сразу~2 heal,team: атака лечит команду
