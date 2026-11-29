@@ -28,18 +28,19 @@ for (const r of rows) {
   byRank[rk] = (byRank[rk] ?? 0) + 1;
 }
 if (samples.length < 1000) { console.log('Мало данных для обучения:', samples.length); process.exit(0); }
-const tr = samples.filter((s) => s.h), te = samples.filter((s) => !s.h);
+// 80% учим, на 10% выбираем настройку, на последних 10% честно меряем один раз
+const tr = samples.filter((s) => s.h > 1), va = samples.filter((s) => s.h === 1), te = samples.filter((s) => s.h === 0);
 
 // Базовый вариант: только сила бойцов на карте, без пар.
-const base = score(fit(tr, d, PRIORS, { pairs: false }), te, false);
+const fBase = fit(tr, d, PRIORS, { pairs: false }), baseVa = score(fBase, va, false), base = score(fBase, te, false);
 const scale = (c: number): Priors => ({ ...PRIORS, sG: PRIORS.sG * c, sM: PRIORS.sM * c, mG: PRIORS.mG * c, mM: PRIORS.mM * c });
-let best = { c: 0, ...base };
-for (const c of [0.5, 1, 1.5]) {
-  const s = score(fit(tr, d, scale(c)), te);
-  console.log('пары ×' + c, s.logloss.toFixed(5), s.acc.toFixed(4));
-  if (s.logloss < best.logloss) best = { c, ...s };
+let best = { c: 0, ll: baseVa.logloss, t: base };
+for (const c of [0.35, 0.5, 0.75, 1, 1.5]) {
+  const f = fit(tr, d, scale(c)), v = score(f, va);
+  console.log('пары ×' + c, 'выбор:', v.logloss.toFixed(5));
+  if (v.logloss < best.ll) best = { c, ll: v.logloss, t: score(f, te) };
 }
-console.log('только сила:', base.logloss.toFixed(5), base.acc.toFixed(4), 'лучшее c =', best.c, 'контроль', te.length);
+console.log('только сила, выбор:', baseVa.logloss.toFixed(5), '| контроль', te.length, 'сила:', base.logloss.toFixed(5), base.acc.toFixed(4), 'модель c=' + best.c, best.t.logloss.toFixed(5), best.t.acc.toFixed(4));
 const f = fit(samples, d, best.c ? scale(best.c) : PRIORS, { pairs: best.c > 0 });
 
 // Счётчики: карта×боец, пары, баны.
@@ -79,6 +80,6 @@ writeFileSync(`${DIR}/model.json`, JSON.stringify({
   trial: Object.entries(trial).filter(([, [c, b]]) => c >= 8 && b / c >= 0.08 && b >= 2).sort((x, y) => y[1][1] - x[1][1]).slice(0, 8).map(([id]) => +id),
   catalog,
   info: { sets: samples.length, from: days[0], to: days.at(-1), byRank, byMode: Object.fromEntries(modes.map((m, i) => [m, byMode[i]])),
-    test: { n: te.length, base: { logloss: base.logloss, acc: base.acc }, model: { logloss: best.logloss, acc: best.acc, pairs: best.c }, calib: best.calib } },
+    test: { n: te.length, base: { logloss: base.logloss, acc: base.acc }, model: { logloss: best.t.logloss, acc: best.t.acc, pairs: best.c }, calib: best.t.calib } },
 }));
 console.log('модель готова:', samples.length, 'драфтов,', n, 'бойцов,', mp, 'карт');
