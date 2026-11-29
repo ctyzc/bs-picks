@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameMap } from '../engine/knowledge.ts';
 import type { Side } from '../engine/draft.ts';
@@ -26,13 +27,20 @@ export function CoinScreen({ map, act }: { map: GameMap; act: Dispatch }) {
 
 /** Первый экран: поиск карты. Печатать можно сразу, список под полем свой. */
 export function MapSearch({ s, act }: { s: DraftState; act: Dispatch }) {
-  const [q, setQ] = useState(''), [open, setOpen] = useState(false), [cur, setCur] = useState(0);
+  return <MapPicker maps={MAPS} onPick={(m) => act({ t: 'map', id: m.id })}>
+    {s.coin && <button class="coin small" aria-label={L('Сменить монетку', 'Change the coin')} title={coinText(s.first)} onClick={() => act({ t: 'toCoin' })}><img src={coinSrc(s.first)} width={308} height={308} alt="" draggable={false} /></button>}
+  </MapPicker>;
+}
+
+/** Поиск карты со своим списком: общий для драфта и меты. initial — буква, с которой начали печатать. */
+export function MapPicker({ maps, onPick, initial = '', children }: { maps: GameMap[]; onPick: (m: GameMap) => void; initial?: string; children?: ComponentChildren }) {
+  const [q, setQ] = useState(initial), [open, setOpen] = useState(false), [cur, setCur] = useState(0);
   const ref = useRef<HTMLInputElement>(null), list = useRef<HTMLUListElement>(null), box = useRef<HTMLDivElement>(null);
-  const entries = useMemo(() => MAPS.map((m) => entry(m.id, m.name, MAPS_RU[m.name], MODES_RU[m.mode], m.mode.replace(/[A-Z]/, ' $&'))), []);
-  const shown = useMemo<GameMap[]>(() => (q.trim() ? find(entries, q, 24).map((h) => MAPS.find((m) => m.id === h.key)!) : MAPS), [q, entries]);
+  const entries = useMemo(() => maps.map((m) => entry(m.id, m.name, MAPS_RU[m.name], MODES_RU[m.mode], m.mode.replace(/[A-Z]/, ' $&'))), [maps]);
+  const shown = useMemo<GameMap[]>(() => (q.trim() ? find(entries, q, 24).map((h) => maps.find((m) => m.id === h.key)!) : maps), [q, entries, maps]);
   const show = open || q.trim() !== '';
-  const pick = (m: GameMap | undefined) => { if (m) act({ t: 'map', id: m.id }); };
-  useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
+  const pick = (m: GameMap | undefined) => { if (m) onPick(m); };
+  useEffect(() => { const i = ref.current; i?.focus({ preventScroll: true }); i?.setSelectionRange(i.value.length, i.value.length); }, []);
   useEffect(() => setCur(0), [q]);
   useEffect(() => { if (show) list.current?.children[cur]?.scrollIntoView({ block: 'nearest' }); }, [cur, show]);
   useEffect(() => {
@@ -62,6 +70,6 @@ export function MapSearch({ s, act }: { s: DraftState; act: Dispatch }) {
           <span class="thumb"><img src={mapImg(m.id)} alt="" loading="lazy" draggable={false} /></span><span class="txt"><b>{mapName(m.name)}</b></span><span class="md"><span class={'mode m-' + m.mode} />{modeName(m.mode)}</span></li>)}</ul>
         : <p class="drop none">{L('Такой карты в этом сезоне нет. Попробуй название режима.', 'No such map this season. Try a mode name.')}</p>)}
     </div>
-    {s.coin && <button class="coin small" aria-label={L('Сменить монетку', 'Change the coin')} title={coinText(s.first)} onClick={() => act({ t: 'toCoin' })}><img src={coinSrc(s.first)} width={308} height={308} alt="" draggable={false} /></button>}
+    {children}
   </main>;
 }

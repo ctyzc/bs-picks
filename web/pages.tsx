@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { sig, viewFor, type Model } from '../engine/model.ts';
 import { L, lang } from '../engine/i18n.ts';
 import { build } from '../engine/builds.ts';
@@ -6,7 +6,8 @@ import { clsName } from '../engine/knowledge.ts';
 import { cleanTag, type Profile } from '../engine/account.ts';
 import { find } from '../engine/search-text.ts';
 import { abilityName, brawlerEntries, catalogOf, dec, KNOW, mapName, MAPS, modeName, nm, num, pct, plural, pp, ready } from './data.ts';
-import { Face, MapBoard } from './parts.tsx';
+import { Face, Icon, MapBoard, mapImg } from './parts.tsx';
+import { MapPicker } from './start.tsx';
 import { API } from './config.ts';
 import { store } from './state.ts';
 import type { Accounts } from './draft.tsx';
@@ -22,11 +23,24 @@ export function tiers(model: Model, mi: number) {
   return model.ids.map((id, i) => ({ id, i, z: s[i] - mean, win: sig(s[i] - mean), n: p[i], wr: p[i] ? model.win[mi][i] / p[i] : 0, ban: model.ban[mi][i] })).sort((a, b) => b.z - a.z);
 }
 export function MetaPage({ model }: { model: Model }) {
-  const [mi, set] = useState(() => firstMap(model));
-  const rows = useMemo(() => tiers(model, mi), [model, mi]);
+  const [mi, set] = useState<number | null>(null), [first, setFirst] = useState('');
+  const maps = useMemo(() => MAPS.filter((m) => model.maps.some((x) => x.id === m.id)), [model]);
+  const back = (letter = '') => { setFirst(letter); set(null); scrollTo(0, 0); };
+  useEffect(() => {
+    if (mi === null) return;
+    // на открытой карте буква сразу начинает новый поиск, Esc и Backspace возвращают к нему
+    const key = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); back(); }
+      else if (e.key.length === 1 && /[\p{L}\d]/u.test(e.key)) { e.preventDefault(); back(e.key); }
+    };
+    addEventListener('keydown', key); return () => removeEventListener('keydown', key);
+  }, [mi]);
+  const rows = useMemo(() => (mi === null ? [] : tiers(model, mi)), [model, mi]);
+  if (mi === null) return <MapPicker maps={maps} initial={first} onPick={(m) => { setFirst(''); set(model.maps.findIndex((x) => x.id === m.id)); scrollTo(0, 0); }} />;
   const cut: [string, number, string][] = [['S', 0.54, L('сильнейшие', 'strongest')], ['A', 0.52, L('сильные', 'strong')], ['B', 0.5, L('выше среднего', 'above average')], ['C', 0.48, L('ниже среднего', 'below average')], ['D', 0, L('слабые', 'weak')]];
   const ok = rows.filter((r) => r.n >= 30), few = rows.filter((r) => r.n < 30), map = MAPS.find((m) => m.id === model.maps[mi].id);
-  return <main class="page meta"><header class="top"><div><h1>{L('Мета по картам', 'Meta by map')}</h1><p>{lang === 'ru' ? `${num(model.maps[mi].n)} ${plural(model.maps[mi].n, 'драфт', 'драфта', 'драфтов')} на карте. Процент: шанс взять матч при прочих равных.` : `${num(model.maps[mi].n)} drafts on this map. The percentage is the chance to win the match, all else equal.`}</p></div><MapSelect model={model} v={mi} set={set} /></header>
+  return <main class="page meta"><header class="top"><div><h1>{L('Мета по картам', 'Meta by map')}</h1><p>{lang === 'ru' ? `${num(model.maps[mi].n)} ${plural(model.maps[mi].n, 'драфт', 'драфта', 'драфтов')} на карте. Процент: шанс взять матч при прочих равных.` : `${num(model.maps[mi].n)} drafts on this map. The percentage is the chance to win the match, all else equal.`}</p></div>{map && <button class="picked inline" title={L('Выбрать другую карту', 'Choose another map')} onClick={() => back()}><span class="thumb"><img src={mapImg(map.id)} alt="" draggable={false} /></span><b>{mapName(map.name)}</b><Icon d="M10 3a7 7 0 1 0 4.3 12.5l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" /></button>}</header>
     <div class="metagrid">{map && <aside><MapBoard map={map} /></aside>}<div>{cut.map(([t, lo, name], k) => { const r = ok.filter((x) => x.win >= lo && (k === 0 || x.win < cut[k - 1][1])); return r.length ? <section key={t} class={'tier t' + t}><h2>{t}<small>{name}</small></h2><ul>{r.map((x) => <li key={x.id} title={L(`${num(x.n)} пиков, побед ${pct(x.wr)}, банов ${num(x.ban)}`, `${num(x.n)} picks, ${pct(x.wr)} wins, ${num(x.ban)} bans`)}><Face id={x.id} /><b>{nm(x.id)}</b><span>{dec(x.win * 100)}%</span><small>{num(x.n)}</small></li>)}</ul></section> : null; })}
       {few.length > 0 && <section class="tier few"><h2>?<small>{L('мало данных, меньше 30 пиков', 'not enough data, under 30 picks')}</small></h2><ul>{few.map((x) => <li key={x.id}><Face id={x.id} dim /><b>{nm(x.id)}</b><small>{num(x.n)}</small></li>)}</ul></section>}</div></div></main>;
 }
