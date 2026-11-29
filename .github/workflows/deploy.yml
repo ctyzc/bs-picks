@@ -2,7 +2,7 @@ name: Сайт
 on:
   push:
     branches: [main]
-    paths-ignore: ['README.md', 'collector/run.txt']
+    paths-ignore: ['README.md', '.github/workflows/collect.yml']
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,21 +1,51 @@
 name: Сбор боёв
 on:
-  push:
-    branches: [v2]
-    paths: ['collector/crawl.ts', 'collector/sets.ts', 'collector/store.ts', 'collector/queue.ts', 'collector/api.ts', '.github/workflows/collect.yml', 'collector/run.txt']
   schedule:
-    - cron: '23 */2 * * *'
+    # GitHub пропускает большую часть слотов, поэтому просим часто, а лишние запуски отсекает проверка возраста
+    - cron: '7,27,47 * * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: Собирать, даже если данные свежие
+        type: boolean
+        default: true
 permissions:
   contents: write
   actions: write
 concurrency:
   group: collect
   cancel-in-progress: false
+env:
+  MAX_AGE_MIN: 110
 jobs:
-  collect:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.age.outputs.go }}
+    steps:
+      - id: age
+        name: Возраст данных
+        run: |
+          at=$(gh api "repos/$GITHUB_REPOSITORY/commits/data" --jq .commit.committer.date || true)
+          if [ -n "$at" ] && t=$(date -u -d "$at" +%s); then age=$(( ( $(date -u +%s) - t ) / 60 )); else age=99999; fi
+          go=true
+          if [ "$age" -lt "$MAX_AGE_MIN" ] && [ "$FORCE" != true ]; then go=false; fi
+          echo "данным $age мин, порог $MAX_AGE_MIN, собирать: $go" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+      - name: Не дать GitHub выключить расписание
+        if: github.event_name == 'schedule'
+        run: gh workflow enable collect.yml -R "$GITHUB_REPOSITORY" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+  collect:
+    needs: check
+    if: needs.check.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       BS_API_KEY: ${{ secrets.BS_API_KEY }}
     steps:
@@ -24,10 +54,16 @@ jobs:
         with: { node-version: 24 }
       - name: Прошлые данные
         run: |
-          if git ls-remote --exit-code origin data >/dev/null; then
+          # 2 = ветки нет (первый запуск); любой другой сбой останавливает сбор, чтобы не затереть историю
+          rc=0; git ls-remote --exit-code origin data >/dev/null || rc=$?
+          if [ "$rc" = 0 ]; then
             git fetch -q --depth 1 origin data
             mkdir -p .data && git archive FETCH_HEAD | tar x -C .data
+            test -s .data/maps.json && ls .data/rows/*.gz >/dev/null
+          elif [ "$rc" != 2 ]; then
+            echo "::error::не удалось прочитать прошлые данные"; exit 1
           fi
+          (ls .data/rows 2>/dev/null || true) | wc -l > /tmp/days_before
       - uses: actions/cache/restore@v4
         with:
           path: .cache
@@ -42,12 +78,12 @@ jobs:
             git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
             cd - >/dev/null
           }
-          rounds=1; [ "$GITHUB_EVENT_NAME" = push ] && rounds=$(head -1 collector/run.txt 2>/dev/null || echo 1)
-          for i in $(seq 1 "$rounds"); do
-            COLLECT_MINUTES=20 node collector/crawl.ts
-            if [ -f model/train.ts ]; then node model/train.ts || echo "::warning::обучение не прошло, остаётся прошлая модель"; fi
-            push_data
-          done
+          COLLECT_MINUTES=20 node collector/crawl.ts
+          if [ -f model/train.ts ]; then node model/train.ts || echo "::warning::обучение не прошло, остаётся прошлая модель"; fi
+          # история не должна резко уменьшиться: за прогон может уйти максимум несколько старых дней
+          before=$(cat /tmp/days_before); after=$(ls .data/rows | wc -l)
+          if [ "$after" -lt $(( before / 2 )) ]; then echo "::error::дней в данных было $before, стало $after, не публикую"; exit 1; fi
+          push_data
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/cache/save@v4
@@ -55,8 +91,3 @@ jobs:
         with:
           path: .cache
           key: queue-${{ github.run_id }}
-      - name: Не дать GitHub выключить расписание
-        if: github.event_name == 'schedule'
-        run: gh workflow enable collect.yml -R "$GITHUB_REPOSITORY" || true
-        env:
-          GH_TOKEN: ${{ github.token }}
