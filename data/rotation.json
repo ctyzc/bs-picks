@@ -22,14 +22,14 @@
     }
   },
   {
-    "startTime": "20261128T000000.000Z",
-    "endTime": "20261129T000000.000Z",
+    "startTime": "20261129T000000.000Z",
+    "endTime": "20261130T000000.000Z",
     "slotId": 3,
     "event": {
-      "id": 15001051,
+      "id": 15001026,
       "mode": "gemGrab",
       "modeId": 0,
-      "map": "Whisper Vale"
+      "map": "On a Roll"
     }
   },
   {
@@ -160,14 +160,14 @@
     }
   },
   {
-    "startTime": "20261128T200000.000Z",
-    "endTime": "20261128T220000.000Z",
+    "startTime": "20261129T000000.000Z",
+    "endTime": "20261129T020000.000Z",
     "slotId": 55,
     "event": {
-      "id": 15001101,
-      "mode": "knockout5V5",
-      "modeId": 35,
-      "map": "Crescendo"
+      "id": 15000852,
+      "mode": "airHockey",
+      "modeId": 45,
+      "map": "Bouncy Bowl"
     }
   }
 ]
