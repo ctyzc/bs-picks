@@ -11,7 +11,7 @@ import type { Model } from '../engine/model.ts';
 import { L, lang, setLang, type Lang } from '../engine/i18n.ts';
 import { loadModel, locale, raw } from './data.ts';
 import { DraftPage, type Accounts } from './draft.tsx';
-import { AccountPage, BrawlersPage, Footer, MetaPage } from './pages.tsx';
+import { AccountPage, BrawlersPage, Footer, MetaPage, type BrawlerPlace, type MetaPlace } from './pages.tsx';
 import { startGlow } from './glow.ts';
 import { API } from './config.ts';
 import { store } from './state.ts';
@@ -28,6 +28,7 @@ function App() {
   const [model, setModel] = useState<Model | null>(null), [err, setErr] = useState(false), [tab, setTab] = useState<Tab>('draft'), [l, setL] = useState<Lang>(lang);
   const [acc, setAccState] = useState<Accounts>(() => store.get('bs-acc', { mine: null, mates: [null, null] }));
   const [trial, setTrial] = useState<Set<number>>(new Set());
+  const [meta, setMeta] = useState<MetaPlace>({ mi: null, y: 0 }), [brawler, setBrawler] = useState<BrawlerPlace>({ id: null, mi: null, from: false });
   const load = () => { setErr(false); loadModel().then((m) => { setModel(m); setTrial(new Set(store.get<number[]>('bs-trial', m.trial))); }).catch(() => setErr(true)); };
   useEffect(load, []);
   const setAcc = (a: Accounts) => { setAccState(a); store.set('bs-acc', a); };
@@ -36,10 +37,10 @@ function App() {
   const toggle = <div class="lang" role="group" aria-label={L('Язык', 'Language')}><u class={l} />{(['ru', 'en'] as const).map((x) => <button key={x} class={l === x ? 'on' : ''} aria-pressed={l === x} lang={x} onClick={() => swap(x)}>{x === 'ru' ? 'RU' : 'ENG'}</button>)}</div>;
   if (err) return <div class="splash"><h1>{L('Данные не загрузились', 'The data did not load')}</h1><p>{L('Проверь интернет и попробуй ещё раз.', 'Check your connection and try again.')}</p><button class="act" onClick={load}>{L('Загрузить снова', 'Load again')}</button></div>;
   if (!model) return <div class="splash"><p>{L('Загружаю данные боёв…', 'Loading battle data…')}</p></div>;
-  return <><div class="top-bar"><nav aria-label={L('Разделы', 'Sections')}>{tabs().map(([k, n]) => <button key={k} class={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); scrollTo(0, 0); }}>{n}{k === 'account' && API && acc.mine ? <i aria-label={L('подключён', 'connected')} /> : null}</button>)}</nav>{toggle}</div>
+  return <><div class="top-bar"><nav aria-label={L('Разделы', 'Sections')}>{tabs().map(([k, n]) => <button key={k} class={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { if (k === 'meta') setMeta((m) => ({ ...m, y: 0 })); setTab(k); scrollTo(0, 0); }}>{n}{k === 'account' && API && acc.mine ? <i aria-label={L('подключён', 'connected')} /> : null}</button>)}</nav>{toggle}</div>
     {stale && <p class="stale" role="status">{L(`Данные старые: от ${new Date(model.built).toLocaleDateString(locale())}. Советы могут отставать от меты.`, `The data is old: ${new Date(model.built).toLocaleDateString(locale())}. Advice may lag behind the meta.`)}</p>}
     <div class="view" key={tab}>
-      {tab === 'draft' ? <DraftPage model={model} raw={raw} acc={acc} trial={trial} openAccount={API ? () => setTab('account') : null} /> : tab === 'meta' ? <MetaPage model={model} /> : tab === 'brawlers' ? <BrawlersPage model={model} /> : <AccountPage model={model} acc={acc} setAcc={setAcc} trial={trial} setTrial={setTrial} />}
+      {tab === 'draft' ? <DraftPage model={model} raw={raw} acc={acc} trial={trial} openAccount={API ? () => setTab('account') : null} /> : tab === 'meta' ? <MetaPage model={model} place={meta} setPlace={setMeta} open={(id, mi) => { setBrawler({ id, mi, from: true }); setTab('brawlers'); scrollTo(0, 0); }} /> : tab === 'brawlers' ? <BrawlersPage model={model} place={brawler} setPlace={setBrawler} backToMeta={() => { setBrawler({ ...brawler, from: false }); setTab('meta'); }} /> : <AccountPage model={model} acc={acc} setAcc={setAcc} trial={trial} setTrial={setTrial} />}
       {tab !== 'draft' && <Footer />}</div></>;
 }
 startGlow();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { sig, viewFor, type Model } from '../engine/model.ts';
 import { L, lang } from '../engine/i18n.ts';
 import { build } from '../engine/builds.ts';
@@ -22,8 +22,11 @@ export function tiers(model: Model, mi: number) {
   const mean = s.reduce((a, z, i) => a + z * p[i], 0) / tot;
   return model.ids.map((id, i) => ({ id, i, z: s[i] - mean, win: sig(s[i] - mean), n: p[i], wr: p[i] ? model.win[mi][i] / p[i] : 0, ban: model.ban[mi][i] })).sort((a, b) => b.z - a.z);
 }
-export function MetaPage({ model }: { model: Model }) {
-  const [mi, set] = useState<number | null>(null), [first, setFirst] = useState('');
+/** Карта меты и место прокрутки живут выше вкладок, чтобы возврат со страницы бойца попадал туда же. */
+export interface MetaPlace { mi: number | null; y: number }
+export function MetaPage({ model, place, setPlace, open }: { model: Model; place: MetaPlace; setPlace: (p: MetaPlace) => void; open: (id: number, mi: number) => void }) {
+  const { mi } = place, set = (n: number | null) => setPlace({ mi: n, y: 0 }), [first, setFirst] = useState('');
+  useLayoutEffect(() => { if (place.y) scrollTo(0, place.y); }, []);
   const maps = useMemo(() => MAPS.filter((m) => model.maps.some((x) => x.id === m.id)), [model]);
   const back = (letter = '') => { setFirst(letter); set(null); scrollTo(0, 0); };
   useEffect(() => {
@@ -39,13 +42,22 @@ export function MetaPage({ model }: { model: Model }) {
   const rows = useMemo(() => (mi === null ? [] : tiers(model, mi)), [model, mi]);
   if (mi === null) return <MapPicker maps={maps} initial={first} onPick={(m) => { setFirst(''); set(model.maps.findIndex((x) => x.id === m.id)); scrollTo(0, 0); }} />;
   const cut: [string, number, string][] = [['S', 0.54, L('сильнейшие', 'strongest')], ['A', 0.52, L('сильные', 'strong')], ['B', 0.5, L('выше среднего', 'above average')], ['C', 0.48, L('ниже среднего', 'below average')], ['D', 0, L('слабые', 'weak')]];
+  const go = (id: number) => { setPlace({ mi, y: scrollY }); open(id, mi); };
   const ok = rows.filter((r) => r.n >= 30), few = rows.filter((r) => r.n < 30), map = MAPS.find((m) => m.id === model.maps[mi].id);
   return <main class="page meta"><header class="top"><div><h1>{L('Мета по картам', 'Meta by map')}</h1><p>{lang === 'ru' ? `${num(model.maps[mi].n)} ${plural(model.maps[mi].n, 'драфт', 'драфта', 'драфтов')} на карте. Процент: шанс взять матч при прочих равных.` : `${num(model.maps[mi].n)} drafts on this map. The percentage is the chance to win the match, all else equal.`}</p></div>{map && <button class="picked inline" title={L('Выбрать другую карту', 'Choose another map')} onClick={() => back()}><span class="thumb"><img src={mapImg(map.id)} alt="" draggable={false} /></span><b>{mapName(map.name)}</b><Icon d="M10 3a7 7 0 1 0 4.3 12.5l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" /></button>}</header>
-    <div class="metagrid">{map && <aside><MapBoard map={map} /></aside>}<div>{cut.map(([t, lo, name], k) => { const r = ok.filter((x) => x.win >= lo && (k === 0 || x.win < cut[k - 1][1])); return r.length ? <section key={t} class={'tier t' + t}><h2>{t}<small>{name}</small></h2><ul>{r.map((x) => <li key={x.id} title={L(`${num(x.n)} пиков, побед ${pct(x.wr)}, банов ${num(x.ban)}`, `${num(x.n)} picks, ${pct(x.wr)} wins, ${num(x.ban)} bans`)}><Face id={x.id} /><b>{nm(x.id)}</b><span>{dec(x.win * 100)}%</span><small>{num(x.n)}</small></li>)}</ul></section> : null; })}
-      {few.length > 0 && <section class="tier few"><h2>?<small>{L('мало данных, меньше 30 пиков', 'not enough data, under 30 picks')}</small></h2><ul>{few.map((x) => <li key={x.id}><Face id={x.id} dim /><b>{nm(x.id)}</b><small>{num(x.n)}</small></li>)}</ul></section>}</div></div></main>;
+    <div class="metagrid">{map && <aside><MapBoard map={map} /></aside>}<div>{cut.map(([t, lo, name], k) => { const r = ok.filter((x) => x.win >= lo && (k === 0 || x.win < cut[k - 1][1])); return r.length ? <section key={t} class={'tier t' + t}><h2>{t}<small>{name}</small></h2><ul>{r.map((x) => <li key={x.id}><button class="tile" title={L(`${num(x.n)} пиков, побед ${pct(x.wr)}, банов ${num(x.ban)}`, `${num(x.n)} picks, ${pct(x.wr)} wins, ${num(x.ban)} bans`)} onClick={() => go(x.id)}><Face id={x.id} /><b>{nm(x.id)}</b><span>{dec(x.win * 100)}%</span><small>{num(x.n)}</small></button></li>)}</ul></section> : null; })}
+      {few.length > 0 && <section class="tier few"><h2>?<small>{L('мало данных, меньше 30 пиков', 'not enough data, under 30 picks')}</small></h2><ul>{few.map((x) => <li key={x.id}><button class="tile" onClick={() => go(x.id)}><Face id={x.id} dim /><b>{nm(x.id)}</b><small>{num(x.n)}</small></button></li>)}</ul></section>}</div></div></main>;
 }
-export function BrawlersPage({ model }: { model: Model }) {
-  const [q, setQ] = useState(''), [id, setId] = useState<number | null>(null), [mi, setMi] = useState(() => firstMap(model));
+/** from: страницу открыли из меты, туда же и возвращаемся. */
+export interface BrawlerPlace { id: number | null; mi: number | null; from: boolean }
+export function BrawlersPage({ model, place, setPlace, backToMeta }: { model: Model; place: BrawlerPlace; setPlace: (p: BrawlerPlace) => void; backToMeta: () => void }) {
+  const [q, setQ] = useState(''), id = place.id, mi = place.mi ?? firstMap(model);
+  const setId = (x: number | null) => { setPlace(x === null ? { ...place, id: null, from: false } : { ...place, id: x }); scrollTo(0, 0); }, setMi = (n: number) => setPlace({ ...place, mi: n });
+  useEffect(() => {
+    if (id === null) return;
+    const key = (e: KeyboardEvent) => { if ((e.key === 'Escape' || e.key === 'Backspace') && !e.metaKey && !e.ctrlKey && !/INPUT|SELECT/.test(document.activeElement?.tagName ?? '')) { e.preventDefault(); place.from ? backToMeta() : setId(null); } };
+    addEventListener('keydown', key); return () => removeEventListener('keydown', key);
+  }, [place]);
   const entries = useMemo(() => brawlerEntries(model.ids), [model]), shown = q.trim() ? find(entries, q, 40).map((h) => h.key) : [...model.ids].sort((a, b) => nm(a).localeCompare(nm(b), lang));
   const v = useMemo(() => viewFor(model, mi), [model, mi]);
   if (id === null || !model.ix.has(id)) return <main class="page"><header class="top"><h1>{L('Бойцы', 'Brawlers')}</h1><input class="plain" value={q} placeholder={L('Имя бойца', 'Brawler name')} aria-label={L('Имя бойца', 'Brawler name')} onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && shown[0] !== undefined && setId(shown[0])} /></header><ul class="roster">{shown.map((x) => <li key={x}><button onClick={() => setId(x)}><Face id={x} /><b>{nm(x)}</b></button></li>)}</ul></main>;
@@ -55,7 +67,7 @@ export function BrawlersPage({ model }: { model: Model }) {
   const onMaps = model.maps.map((m, k) => ({ m, k, t: tiers(model, k).find((t) => t.id === id)! })).filter((r) => r.t.n >= 30 && MAPS.some((x) => x.id === r.m.id)).sort((a, b) => b.t.z - a.t.z);
   const b = know && build({ map, mode: v.mode, self: know, foes: [], allies: [] }, catalogOf(model, id), null, abilityName), st = model.stat[id];
   const List = ({ t, r }: { t: string; r: { x: number; z: number; n: number }[] }) => <section class="plist"><h2>{t}</h2>{r.length ? <ul>{r.map((y) => <li key={y.x}><button onClick={() => setId(y.x)}><Face id={y.x} /><b>{nm(y.x)}</b><span class={y.z >= 0 ? 'good' : 'bad'}>{pp(y.z)}</span><small>{num(y.n)}</small></button></li>)}</ul> : <p class="wait">{L('Пока мало общих боёв.', 'Not enough shared battles yet.')}</p>}</section>;
-  return <main class="page one"><header class="top"><button class="act ghost" onClick={() => setId(null)}>{L('Все бойцы', 'All brawlers')}</button><MapSelect model={model} v={mi} set={setMi} /></header>
+  return <main class="page one"><header class="top"><div class="backs">{place.from && <button class="act" onClick={backToMeta}>{L('Назад к мете', 'Back to meta')}</button>}<button class="act ghost" onClick={() => setId(null)}>{L('Все бойцы', 'All brawlers')}</button></div><MapSelect model={model} v={mi} set={setMi} /></header>
     <div class="hero"><Face id={id} size={112} /><div><h1>{nm(id)}</h1><p>{know && clsName(know.cls)}</p>{st && <p>{L(`За раунд: ${dec(st[0])} убийства, ${dec(st[1])} смерти, ${num(Math.round(st[2] / 100) * 100)} урона`, `Per round: ${dec(st[0])} takedowns, ${dec(st[1])} deaths, ${num(Math.round(st[2] / 100) * 100)} damage`)}{st[3] > 3000 ? L(`, ${num(Math.round(st[3] / 100) * 100)} лечения`, `, ${num(Math.round(st[3] / 100) * 100)} healing`) : ''}</p>}</div></div>
     <div class="cols"><List t={L('Кого контрит', 'Counters')} r={vs.filter((x) => x.z > 0).slice(0, 8)} /><List t={L('Кто его контрит', 'Countered by')} r={vs.filter((x) => x.z < 0).reverse().slice(0, 8)} /><List t={L('С кем сильнее', 'Better with')} r={wi.filter((x) => x.z > 0).slice(0, 8)} />
       <section class="plist"><h2>{L('Лучшие карты', 'Best maps')}</h2><ul>{onMaps.slice(0, 8).map((r) => <li key={r.k}><button onClick={() => setMi(r.k)}><span class={'mode m-' + r.m.mode} /><b>{mapName(r.m.name)}</b><span class={r.t.z >= 0 ? 'good' : 'bad'}>{pct(r.t.win)}</span><small>{num(r.t.n)}</small></button></li>)}</ul></section></div>
