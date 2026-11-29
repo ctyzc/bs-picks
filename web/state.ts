@@ -6,12 +6,14 @@ export type Stage = 'ban' | 'pick' | 'done';
 /** bans: 0–2 наши, 3–5 соперника. Команды банят вслепую, поэтому один боец может быть в обеих половинах. */
 export interface DraftState {
   map: number | null; first: Side; bansDone: boolean;
+  /** Монетка уже выбрана, дальше карта. */
+  coin: boolean;
   bans: (number | null)[]; us: (number | null)[]; them: (number | null)[];
   me: number | null; target: Slot | null; past: string[];
 }
-export const empty = (o: Partial<DraftState> = {}): DraftState => ({ map: null, first: 'us', bansDone: false, bans: Array(6).fill(null), us: Array(3).fill(null), them: Array(3).fill(null), me: null, target: null, past: [], ...o });
+export const empty = (o: Partial<DraftState> = {}): DraftState => ({ map: null, first: 'us', coin: o.map != null, bansDone: false, bans: Array(6).fill(null), us: Array(3).fill(null), them: Array(3).fill(null), me: null, target: null, past: [], ...o });
 export type Act =
-  | { t: 'map'; id: number } | { t: 'first'; v: Side } | { t: 'me'; i: number | null }
+  | { t: 'map'; id: number } | { t: 'coin'; v: Side } | { t: 'toCoin' } | { t: 'me'; i: number | null }
   | { t: 'put'; id: number } | { t: 'clear'; s: Slot } | { t: 'target'; s: Slot | null } | { t: 'stage'; v: 'ban' | 'pick' } | { t: 'undo' } | { t: 'reset' } | { t: 'newMap' } | { t: 'load'; s: DraftState };
 
 export const stage = (s: DraftState): Stage => (!s.bansDone ? 'ban' : [...s.us, ...s.them].every((x) => x !== null) && !s.target ? 'done' : 'pick');
@@ -42,7 +44,8 @@ const push = (s: DraftState) => [...s.past.slice(-30), snap(s)];
 export function reduce(s: DraftState, a: Act): DraftState {
   switch (a.t) {
     case 'map': return { ...s, map: a.id, past: [] };
-    case 'first': return { ...s, first: a.v };
+    case 'coin': return { ...s, first: a.v, coin: true };
+    case 'toCoin': return { ...s, coin: false };
     case 'me': return { ...s, me: a.i };
     case 'put': {
       const slot = nextSlot(s);
@@ -55,7 +58,8 @@ export function reduce(s: DraftState, a: Act): DraftState {
     case 'stage': return { ...s, bansDone: a.v === 'pick', target: null, past: push(s) };
     case 'undo': { const p = s.past.at(-1); return p ? { ...JSON.parse(p), me: s.me, target: null, past: s.past.slice(0, -1) } : s; }
     case 'reset': return empty({ map: s.map, first: s.first, me: s.me, past: push(s) });
-    case 'newMap': return empty({ first: s.first, me: s.me });
+    // посреди драфта меняют ошибочную карту, а после конца начинается новый матч с новой монеткой
+    case 'newMap': return empty({ first: s.first, coin: stage(s) !== 'done' });
     case 'load': return a.s;
   }
 }

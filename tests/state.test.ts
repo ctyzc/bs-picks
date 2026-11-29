@@ -31,4 +31,11 @@ describe('этапы драфта', () => {
     for (const h of ['', 'x', '1.u.1.1-1-.7--.7--.', '1.u.1.7--.7--.--.']) expect(unpack(h)).toBe(null);
     expect(unpack('15000011.m.u.1.-----.--.--.')).toBe(null); // ссылка старой версии
   });
+  it('монетка, потом карта, потом баны; смена карты не спрашивает монетку, новый матч спрашивает', () => {
+    const a = empty(); expect(a.coin).toBe(false);
+    const b = run(a, { t: 'coin', v: 'them' }); expect([b.coin, b.first, b.map]).toEqual([true, 'them', null]);
+    const c = run(b, { t: 'map', id: 5 }); expect(stage(c)).toBe('ban');
+    const d = run(c, { t: 'newMap' }); expect([d.coin, d.first, d.map]).toEqual([true, 'them', null]); expect(run(d, { t: 'toCoin' }).coin).toBe(false);
+    const done = run(empty({ map: 5, bansDone: true }), ...put(1, 2, 3, 4, 5, 6)); expect(run(done, { t: 'newMap' }).coin).toBe(false);
+  });
 });

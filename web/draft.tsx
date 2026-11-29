@@ -4,11 +4,12 @@ import type { Model } from '../engine/model.ts';
 import { build } from '../engine/builds.ts';
 import { CLS_RU, type GameMap } from '../engine/knowledge.ts';
 import { readiness, type Profile } from '../engine/account.ts';
-import { entry, find } from '../engine/search-text.ts';
+import { find } from '../engine/search-text.ts';
 import { MODES_RU } from '../knowledge/names.ts';
-import { brawlerEntries, catalogOf, en, KNOW, mapRu, MAPS, num, pct, pct1, pp, ru, title } from './data.ts';
+import { brawlerEntries, catalogOf, KNOW, mapRu, MAPS, pct, pct1, pp, ru, title } from './data.ts';
 import { Face, Icon, MapBoard } from './parts.tsx';
 import { BrawlerSearch } from './search.tsx';
+import { CoinScreen, MapSearch } from './start.tsx';
 import { blocked, nextSlot, shareUrl, stage, store, useDraft, type DraftState, type Slot } from './state.ts';
 import type { Ask } from './worker.ts';
 
@@ -51,7 +52,7 @@ export function DraftPage({ model, raw, acc, trial, openAccount }: { model: Mode
   // смена хода возвращает к советам; баны соперника вписывают по сетке, советовать там нечего
   const foeBan = slot?.kind === 'ban' && slot.i >= 3;
   useEffect(() => setView('tips'), [st, slot?.kind]);
-  if (!map) return <MapPick model={model} s={s} act={act} />;
+  if (!map) return s.coin ? <MapSearch s={s} act={act} /> : <CoinScreen act={act} />;
   const tips = (foeBan ? [] : res?.bans ?? res?.picks ?? res?.threats ?? []).map((a) => model.ids[a.i]);
   const put = (id: number) => act({ t: 'put', id });
   const mine = s.me !== null ? s.us[s.me] : null, myTurn = slot?.kind === 'us' && slot.i === s.me;
@@ -195,22 +196,5 @@ function Summary({ model, map, s, act, acc }: { model: Model; map: GameMap; s: D
         <dt>Пассивка</dt><dd><b>{b.star.name}</b> {b.star.text}{b.star.why && <q>{b.star.why}</q>}{b.star.better && <q class="lack">лучше подошла бы {b.star.better}, но она не куплена</q>}{b.star.close && <q>вторая почти не хуже</q>}</dd>
         <dt>Снаряжение</dt><dd>{b.gears.map((g, j) => <span key={g.id}>{j ? ', ' : ''}<b>{g.name}</b>{!g.owned && ' (не куплено)'}</span>)}<q>{b.gears[0]?.why}</q></dd></dl>
       <p class="duel">{hunt[1] > 0.03 && <span class="good">Лови: {ru(hunt[0])} ({pp(hunt[1])})</span>}{fear[1] < -0.03 && <span class="bad">Осторожно: {ru(fear[0])} ({pp(fear[1])})</span>}</p></div></article>}
-    <p class="note">Сборка рассчитана по механике, карте и составам. Какие гаджеты стояли в боях, API не сообщает, поэтому это не статистика побед.</p></div>;
+    <p class="note">Сборка рассчитана по механике, карте и составам. Какие гаджеты стояли в боях, API не сообщает, поэтому это не статистика побед.</p><button class="act" onClick={() => act({ t: 'newMap' })}>Новый матч</button></div>;
 }
-function MapPick({ model, s, act }: { model: Model; s: DraftState; act: Dispatch }) {
-  const [q, setQ] = useState(''), ref = useRef<HTMLInputElement>(null);
-  const entries = useMemo(() => MAPS.map((m) => entry(m.id, m.name, mapRu(m.name), MODES_RU[m.mode])), []);
-  const shown = q.trim() ? find(entries, q, 24).map((h) => MAPS.find((m) => m.id === h.key)!) : MAPS;
-  const modes = [...new Set(MAPS.map((m) => m.mode))];
-  useEffect(() => { const h = (e: KeyboardEvent) => { const a = document.activeElement; if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.length === 1 && a?.tagName !== 'INPUT') ref.current?.focus(); }; addEventListener('keydown', h); return () => removeEventListener('keydown', h); }, []);
-  const n = (m: GameMap) => model.maps.find((x) => x.id === m.id)?.n ?? 0;
-  return <main class="mappick"><div class="setup">
-    <h1>Какая карта выпала?</h1>
-    <label class="field"><Icon d="M10 3a7 7 0 1 0 4.3 12.5l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" /><input ref={ref} value={q} placeholder="Название карты или режим" aria-label="Название карты или режим" onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) act({ t: 'map', id: shown[0].id }); }} /></label>
-    <fieldset class="seg"><legend>Кто пикает первым</legend>{(['us', 'them'] as const).map((v) => <label key={v} class={v + (s.first === v ? ' on' : '')}><input type="radio" name="first" checked={s.first === v} onChange={() => act({ t: 'first', v })} />{v === 'us' ? 'Мы' : 'Соперник'}</label>)}</fieldset>
-  </div>
-    {shown.length === 0 && <p class="wait">Такой карты в этом сезоне нет. Попробуй название режима.</p>}
-    <div class="modes">{modes.map((mode) => { const list = shown.filter((m) => m.mode === mode); return list.length ? <section key={mode} class="modeset"><h2><span class={'mode m-' + mode} />{MODES_RU[mode]}</h2><div class="maps">{list.map((m) => <button key={m.id} class="mapcard" onClick={() => act({ t: 'map', id: m.id })} title={num(n(m)) + ' драфтов в данных'}><MapBoard map={m} /><b>{mapRu(m.name)}</b><small>{m.name}</small></button>)}</div></section> : null; })}</div>
-  </main>;
-}
-export { en };
