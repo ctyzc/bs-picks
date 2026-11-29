@@ -6,5 +6,5 @@
     "verbatimModuleSyntax": true, "skipLibCheck": true, "resolveJsonModule": true,
     "jsx": "react-jsx", "jsxImportSource": "preact", "types": ["node", "vite/client"]
   },
-  "include": ["worker", "collector", "model", "engine", "web", "tests", "knowledge/*.ts"]
+  "include": ["vite.config.ts", "worker", "collector", "model", "engine", "web", "tests", "knowledge/*.ts"]
 }
