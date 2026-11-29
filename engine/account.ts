@@ -38,6 +38,8 @@ export function readiness(p: Profile, id: number, trial: Set<number>, av: Avail)
   z += Math.min(0.06, Math.max(0, (b.highestTrophies - 500) / 25000)) - (b.highestTrophies < 300 ? 0.04 : 0);
   return { playable: true, trial: false, bonus: Math.max(-0.3, Math.min(0.08, z)), missing };
 }
+/** id бойцов, которые у игрока самого на 11 силе. Бесплатные бойцы сезона сюда не входят. */
+export const maxed = (p: Profile | null): Set<number> => new Set((p?.brawlers ?? []).filter((b) => b.power >= RANKED_POWER).map((b) => b.id - BASE));
 const CHARS = '0289PYLQGRJCUV';
 /** Тег в виде #ABC, либо null. Буква O в тегах всегда ноль. */
 export function cleanTag(s: string): string | null {

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { enemyThreats, ORDER, outlook, suggest, suggestBans, turn, type Draft } from '../engine/draft.ts';
 import { value, type MapView } from '../engine/model.ts';
 import { entry, find } from '../engine/search-text.ts';
-import { availOf, cleanTag, readiness as readyFor, type Avail, type Profile } from '../engine/account.ts';
+import { availOf, cleanTag, maxed, readiness as readyFor, type Avail, type Profile } from '../engine/account.ts';
 import { setLang } from '../engine/i18n.ts';
 import buffies from '../knowledge/buffies.json';
 import { parseKnowledge, type GameMap } from '../engine/knowledge.ts';
@@ -90,6 +90,7 @@ describe('аккаунт', () => {
     expect(readiness(one, 1, new Set(), { gadgets: 1, stars: 0, hyper: false, buffies: [false, false, false] }).missing).toEqual([]);
     expect(seed.size).toBe(33);
   });
+  it('рамка в мете: только свои бойцы 11 силы, без аккаунта пусто', () => { expect([...maxed(p)].sort()).toEqual([1, 3]); expect(maxed(null).size).toBe(0); expect(maxed({ ...p, brawlers: [] }).size).toBe(0); });
   it('теги', () => { expect(cleanTag(' #2pp0lo ')).toBe('#2PP0L0'); expect(cleanTag('https://x')).toBe(null); expect(cleanTag('')).toBe(null); expect(cleanTag('#ABC!')).toBe(null); });
 });
 describe('база знаний и сборки', () => {
