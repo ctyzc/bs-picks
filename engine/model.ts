@@ -4,7 +4,7 @@ export interface RawModel {
   maps: { id: number; name: string; mode: string; n: number }[];
   str: number[][]; pick: number[][]; win: number[][]; ban: number[][];
   synG: string; synM: string; matG: string; matM: string; nVs: string; nWith: string;
-  stat: Record<string, number[]>; trial: number[]; catalog: CatalogItem[] | null;
+  stat: Record<string, number[]>; trial: number[]; buffies?: Record<string, number[]>; catalog: CatalogItem[] | null;
   info: { sets: number; from: string; to: string; byRank: Record<string, number>; byMode: Record<string, number>;
     test: { n: number; base: { logloss: number; acc: number }; model: { logloss: number; acc: number; pairs: number }; calib: { n: number; said: number; was: number }[] } };
 }

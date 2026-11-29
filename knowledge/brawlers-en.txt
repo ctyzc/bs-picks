@@ -1,0 +1,110 @@
+# Английские тексты способностей: id~пассивка1~пассивка2~гаджет1~гаджет2 (порядок как в brawlers.txt)
+0~Super slows enemies~heals at low health~dash with a full reload~tight long-range blast
+1~moves faster~longer, faster bullets~two quick shots that slow~bullet breaks walls
+2~faster reload at low health~shield at low health~heals on hit~slows, and stuns slowed enemies
+3~more rockets in Super~fourth ammo slot~leaps away from enemies~mega rocket breaks walls
+4~stronger after a bounce~faster at low health~cover that bursts into bullets~bullet splits into three
+5~heals from Super damage~spikes curve in flight~row of spikes up close~cactus cover heals the team
+6~heals when attacking~more puddle damage~slowing puddle around him~healing puddles for the team
+7~attacks repair the turret~turret shots bounce~turret slows enemies nearby~turret fires twice as fast
+8~she and the bear heal each other~bear attacks faster~bear stuns enemies nearby~shield for the bear
+9~jumps on his own blasts~stronger Super~spins with dynamite and speed~stunning stick
+10~Super sets enemies on fire~faster after Super~throws an enemy over his back~shield blocks bullets
+11~heals on a takedown~long dash charges faster~hits all around him~passes walls, can't be hurt
+12~poisoned enemies hit weaker~finishes wounded enemies~bursts poison, gives a shield~slowing dagger
+13~attack heals more~Super deals damage~heals over time~clears and blocks crowd control
+14~sees further into bushes~mines stun~totem charges Super~beams set off the mines
+15~stronger at range from bushes~refunds ammo on hit~pushes the nearest enemy away~homing bullet
+16~heals on hits~station damages enemies~instant heal from the station~steals enemy ammo
+17~shadow finishes off after Super~healing shadow~reveals everyone in bushes~three shadows distract enemies
+18~shield after a roll~fast reload after a roll~burst around him, charges Super~slowing puddle
+19~wider coin spread~cannon pushes back when placed~barrel cover~cannonball at every enemy
+20~stronger after a takedown~more health~immune to crowd control~pulls enemies in
+21~heals allies nearby~Super deals damage~pushes back and heals~homing shots
+22~heals sooner~faster reload~twice as many mines~shield and a blast around him
+23~faster while invisible~heals while invisible~a clone distracts~invisibility zone
+24~heals in bushes~more damage during Super~plants bushes around her~slows everyone in bushes
+25~pickaxe flies faster~shield during Super~hot rocks~pulls himself after the pickaxe
+26~faster with a full bar~shield with a full bar~heals over time~slowing gum
+27~stronger, wider booster~faster near the booster~teleports to the booster~triple shot
+28~storm deals damage~storm heals the team~sleep restores health~puts enemies to sleep
+29~second try for the charged shot~shield with a charged shot ready~slowing hive~spiraling bees
+30~each tick hits harder~heals from Super damage~pushes enemies away~hits through walls
+31~stronger after a bounce~stronger porters~powers up a porter~porter at the end of the shot
+32~speed boost lasts longer~faster reload on the move~dash with immunity~returns to a spot with old health
+34~reflects part of the damage~always takes less damage~speed boost~repairs walls
+35~stuns against walls~attack slows~wind wall deflects bullets~tornado keeps enemies out
+36~Peep hits harder from afar~shield while Peep flies~teleports to Peep~returns a projectile
+37~bigger blast radius~shield in bushes~eats a bush to heal~gets Super back
+38~splits on walls~starts with Super~charges Super faster~absorbs a shot for ammo
+39~Super pushes enemies~shield from Super~hypnotizes an enemy~healing shots
+40~puddles slow~ammo from burning~barrel of fire~fireballs around her
+41~more damage to frozen enemies~frozen enemies hit weaker~invulnerable in place~snowball that freezes
+42~Super cuts enemy healing~shot pierces~heals himself~three darts at once
+43~damage on landing~heals more~leap after the scarf~shield
+44~Super breaks walls~more health for the team~sandbag cover~missiles at an enemy
+45~longer dash~heals on a dash~speed booster for the team~dash breaks walls
+46~shield on hit~marked enemy can't reload~trap~bounces off walls
+47~stronger against groups~Super slows~longer and stronger~reveals bushes and slows
+48~faster with Super ready~stronger at the edge of the blast~reveals bushes~triple throw
+49~longer minimum stun~wider charge area~instant Super~reveals enemies in bushes
+50~fourth wave of coins~restores health~piggy bank breaks walls~shower of coins
+51~twice the rage~faster reload when enraged~rage turns into healing~instant rage
+52~shield after losing the mech~Super heals the mech~heals the mech~fires the mech
+53~last shot hits harder~clone heals~clone soaks damage~swaps places
+54~new Super on a takedown~shield against a shot~popcorn all around~stuns everyone nearby
+56~big egg goes first~hatchling on hit~jumps forward~hatchlings heal
+57~sees bushes while flying~faster aim~speaker damages nearby~jumps back
+58~longer jump~shot splits~speed and reload~dash that knocks back
+59~longer silence~fourth projectile~star trap~exploding shot
+60~heals when picking up gauntlets~charges Super near enemies~pulls enemies to the gauntlets~pushes away at the gauntlets
+61~stronger spirits~damage boost for the shielded~detonates spirits~spirit knocks back
+62~damage for allies nearby~shield and immunity in Super~heals allies~pulls enemies in
+63~first bell hits harder~charges Super faster~surprise box~random buff
+64~shield at full health~portals heal~pulls an enemy in~piano breaks walls
+65~more range on hits~wider Super~slowing caramel~shot goes through walls
+66~marks last longer~less damage without legs~instant Super~damage to marked enemies
+67~enemy reloads slower~moves the enemy faster~all poison at once~invulnerable in place
+68~stronger at max range~Super slows~dash that stuns~ammo and damage
+69~faster while charging~less damage near walls~slows~shield
+70~second mushroom hits harder~mushrooms in the Shadow Realm~jump~mushroom blocks attacks
+71~full health on a revive~heals when attacking~double healing~double damage
+72~Super uses less heat~less damage while hot~burning cookies~heals the team
+73~post slows~dash steals ammo~refunds half the Super~dash through walls
+74~cocoon drains health~slime slows~three spiders~hides in a cocoon
+75~steals ammo~double damage to safe and pets~three slowing shots~longer jump
+76~only works with Power Cubes, useless in Ranked~stays on an ally longer~invisible and charging~heals himself and an ally
+77~Lawrie takes part of the damage~ammo from Lawrie's damage~swap attacks~swap places
+78~faster with notes~notes last longer~wider ring of notes~shield from notes
+79~heals inside the area~faster over water~takes off and heals~arrow through walls
+80~marks an enemy~Super heals~launches an enemy up~survives a lethal hit
+81~stronger after a teleport~faster near enemies~slips into the Shadow Realm~Super over walls
+82~faster reload on a puddle~puddles slow~pushes back and heals~big puddle
+83~tokens at the start~ammo on a takedown~levels up faster~dash plus ammo
+84~more fragments~faster underground~charges Super faster~dash breaks walls
+85~wider Super slash~shield against a hit~dash on every attack~restores lost health
+86~faster on precise hits~less damage during Super~longer reach~jump that scares
+87~shield for the doll~doll slows~all effects at once~buff from the terrain
+89~more damage through walls~faster reload in the zone~cage of dice~knocks everyone back
+90~faster near walls~shield after Super~jump that hypnotizes~attack hypnotizes
+91~Super burns~return slows~fire around the maces~icy zone
+92~enemy reloads slower~longer Super~returns to a spot~freezes an enemy
+93~faster near allies~stronger for each target pierced~damage around, switches mode~slows enemies nearby
+94~precise hit slows, mark blasts splash~storm steals ammo, longer gadgets~heal or speed on a switch~invisibility or a dash
+95~heals sooner when enraged~faster reload when enraged~attack heals~instant rage
+96~enemies on ants hit weaker~reveals enemies in bushes~lots of ants at once~heals when hit by a shot
+97~third hit heals~Super roots~wind blocks projectiles~gets Super back fast
+98~Super slows~next strike hits harder~lightning on the nearest enemy~teleports to the strike
+99~last shot slows~faster after a shell~shell and ammo~shield from shells
+100~faster Super without taking damage~teleport heals~wider charge area~invisibility tent
+101~weaker enemy, stronger ally~heals from damage~dash that heals~double damage and healing
+102~faster shadows~shadows gain more hits~shadow plus a slow~recalls and heals shadows
+103~snake where an enemy falls~poison scales with enemy health~poison puddles~vase knocks back
+104~stuns against walls~full bar during Super~healing microphone~wall of speakers
+105~stronger in sword form~attack heals allies~flight over walls~shot with a teleport
+106~knocks back at top speed~immune to crowd control~shield from speed~jump breaks walls
+107~more fish per hit~faster on hit~fish heals~net roots enemies
+108~turbine slows enemies~tougher turbine~jump~slows and blocks healing
+109~faster orbit~ammo from Super~pushes enemies back~reveals an area, blocks dashes
+110~caterpillars crawl to Vince~moths heal~hot coffee~twice as many moths
+111~Super heals~attack edges slow~two frogs at once~attack heals the team

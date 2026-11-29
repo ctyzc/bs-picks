@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { find, norm, type Entry } from '../engine/search-text.ts';
-import { en, ru } from './data.ts';
+import { L } from '../engine/i18n.ts';
+import { nm } from './data.ts';
 import { Face, Icon } from './parts.tsx';
 
 const EN = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.", RU = 'ёйцукенгшщзхъфывапролджэячсмитьбю';
@@ -48,10 +49,10 @@ export function BrawlerSearch(p: Props) {
     setQ(v);
   };
   return <div class="search">
-    {hits.length > 0 && <ul class="hits" role="listbox" aria-label="Найденные бойцы">{hits.map((h, i) =>
+    {hits.length > 0 && <ul class="hits" role="listbox" aria-label={L('Найденные бойцы', 'Found brawlers')}>{hits.map((h, i) =>
       <li key={h.key} role="option" aria-selected={i === cur}><button class={i === cur ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(h.key)}>
-        <Face id={h.key} /><span><b>{ru(h.key)}</b><small>{en(h.key)}</small></span>{p.mark?.(h.key) && <em>{p.mark(h.key)}</em>}</button></li>)}</ul>}
-    {q.trim() && !hits.length && <p class="nohit">{gone !== null ? `${ru(gone)}: уже взят или забанен` : 'Такого бойца нет. Проверь имя.'}</p>}
+        <Face id={h.key} /><span><b>{nm(h.key)}</b></span>{p.mark?.(h.key) && <em>{p.mark(h.key)}</em>}</button></li>)}</ul>}
+    {q.trim() && !hits.length && <p class="nohit">{gone !== null ? `${nm(gone)}${L(': уже взят или забанен', ': already picked or banned')}` : L('Такого бойца нет. Проверь имя.', 'No such brawler. Check the name.')}</p>}
     <label class="field"><Icon d="M10 3a7 7 0 1 0 4.3 12.5l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" />
       <input ref={ref} value={q} placeholder={p.placeholder} aria-label={p.placeholder} autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck={false} enterkeyhint="done"
         onInput={(e) => input(e.currentTarget.value)}

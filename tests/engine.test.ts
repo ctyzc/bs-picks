@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { enemyThreats, ORDER, outlook, suggest, suggestBans, turn, type Draft } from '../engine/draft.ts';
 import { value, type MapView } from '../engine/model.ts';
 import { entry, find } from '../engine/search-text.ts';
-import { cleanTag, readiness, type Profile } from '../engine/account.ts';
+import { availOf, cleanTag, readiness as readyFor, type Avail, type Profile } from '../engine/account.ts';
+import { setLang } from '../engine/i18n.ts';
+import buffies from '../knowledge/buffies.json';
 import { parseKnowledge, type GameMap } from '../engine/knowledge.ts';
 import { build } from '../engine/builds.ts';
 import { MAPS_RU, NAMES } from '../knowledge/names.ts';
@@ -66,6 +68,8 @@ describe('поиск', () => {
   it('мусор ничего не находит', () => expect(find(list, 'щщщщщщ')).toHaveLength(0));
   it('карты', () => { const m = Object.entries(MAPS_RU).map(([en, ru]) => entry(en, en, ru)); expect(find(m, 'вжух')[0].key).toBe('Double Swoosh'); expect(find(m, 'belles')[0].key).toBe("Belle's Rock"); expect(find(m, 'pfce[f')[0].key).toBe('Dry Season'); });
 });
+const FULL: Avail = { gadgets: 2, stars: 2, hyper: true, buffies: [true, true, true] };
+const readiness = (p: Profile, id: number, t: Set<number>, av = FULL) => readyFor(p, id, t, av);
 describe('аккаунт', () => {
   const b = (id: number, o = {}) => ({ id: 16000000 + id, name: '', power: 11, trophies: 800, highestTrophies: 900, gadgets: [{ id: 1 }, { id: 2 }], starPowers: [{ id: 3 }, { id: 4 }], gears: [{ id: 5 }, { id: 6 }], hyperCharges: [{ id: 7 }], buffies: { gadget: true, starPower: true, hyperCharge: true }, ...o });
   const p: Profile = { tag: '#A', name: 'x', trophies: 1, brawlers: [b(1), b(2, { power: 9 }), b(3, { gadgets: [], hyperCharges: [] })] };
@@ -75,6 +79,17 @@ describe('аккаунт', () => {
     expect(readiness(p, 3, new Set()).bonus).toBeLessThan(readiness(p, 1, new Set()).bonus);
   });
   it('поправка ограничена', () => { const r = readiness({ ...p, brawlers: [b(1, { gadgets: [], starPowers: [], gears: [], hyperCharges: [], buffies: { gadget: false, starPower: false, hyperCharge: false }, highestTrophies: 0 })] }, 1, new Set()); expect(r.bonus).toBeGreaterThanOrEqual(-0.3); });
+  it('не просит того, чего в игре нет: баффи Болта и Дага, второй гаджет, гиперзаряд', () => {
+    const seed = new Set(buffies.ids), cat = { starPowers: [1, 2], gadgets: [1, 2], hyperCharges: [1] }, none = { gadget: false, starPower: false, hyperCharge: false };
+    const P = (id: number): Profile => ({ ...p, brawlers: [b(id, { buffies: none })] });
+    for (const id of [106, 71]) expect(readiness(P(id), id, new Set(), availOf(cat, seed, {}, id)).missing).toEqual([]);
+    expect(readiness(P(8), 8, new Set(), availOf(cat, seed, {}, 8)).missing).toEqual(['баффи 0 из 3']);
+    // новую баффи сайт узнаёт сам, как только она встретится хоть у одного игрока
+    expect(readiness(P(106), 106, new Set(), availOf(cat, seed, { 106: [4, 0, 0] }, 106)).missing).toEqual(['баффи 0 из 1']);
+    const one = { ...p, brawlers: [b(1, { gadgets: [{ id: 1 }], starPowers: [], hyperCharges: [], buffies: none })] };
+    expect(readiness(one, 1, new Set(), { gadgets: 1, stars: 0, hyper: false, buffies: [false, false, false] }).missing).toEqual([]);
+    expect(seed.size).toBe(33);
+  });
   it('теги', () => { expect(cleanTag(' #2pp0lo ')).toBe('#2PP0L0'); expect(cleanTag('https://x')).toBe(null); expect(cleanTag('')).toBe(null); expect(cleanTag('#ABC!')).toBe(null); });
 });
 describe('база знаний и сборки', () => {
@@ -94,6 +109,9 @@ describe('база знаний и сборки', () => {
     expect(b(46, 'Shooting Star', [11, 43, 81]).gadget.slot).toBe(0);
     // Скуик: видит в кустах против невидимок
     expect(b(47, 'Undermine', [23, 28, 94]).gadget.slot).toBe(1);
+  });
+  it('причины про ворота и мяч бывают только в броулболе, про сейф только в ограблении', () => {
+    for (const m of maps) for (const self of K.values()) for (const foes of [[11, 10, 15], [43, 24, 2], [15, 3, 46]]) { const r = build({ map: m, mode: m.mode, self, foes: foes.map((i) => K.get(i)!), allies: [] }, undefined), w = r.gadget.why + r.star.why; if (m.mode !== 'brawlBall') expect(w).not.toMatch(/ворот|мяч|броулбол/); if (m.mode !== 'heist') expect(w).not.toMatch(/сейф/); if (m.mode !== 'hotZone') expect(w).not.toMatch(/зону/); }
   });
   it('предлагает только купленное и говорит, чего не хватает', () => {
     const cat = { id: 1, name: 'X', gadgets: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }], starPowers: [{ id: 3, name: 'C' }, { id: 4, name: 'D' }], gears: [0, 1, 2, 3, 4, 17].map((i) => ({ id: 62000000 + i, name: '' })) };

@@ -20,6 +20,9 @@ const store = new Store(DATA);
 const end = Date.now() + MINUTES * 60_000;
 const trial: Record<string, [number, number]> = {}; // боец: [проверено, ниже 11 в профиле]
 
+const bf = `${DATA}/buffies.json`;
+const seenBuffies: Record<string, number[]> = existsSync(bf) ? JSON.parse(readFileSync(bf, 'utf8')) : {};
+
 for (const r of ['global', 'RU', 'DE', 'BR', 'US', 'JP', 'KR']) {
   if (known.size > 5000) break;
   const lb = await get<{ items: { tag: string }[] }>(`/rankings/${r}/players?limit=200`);
@@ -46,8 +49,9 @@ async function visit(tag: string) {
   }
   // Каждый 25-й визит: сверяем профиль с логом, чтобы найти бесплатных бойцов сезона.
   if (sets.length && Math.random() < 0.04) {
-    const p = await get<{ brawlers: { id: number; power: number }[] }>(`/players/${encTag(tag)}`);
+    const p = await get<{ brawlers: { id: number; power: number; buffies?: Record<string, boolean> }[] }>(`/players/${encTag(tag)}`);
     if (p?.brawlers) {
+      for (const b of p.brawlers) ['gadget', 'starPower', 'hyperCharge'].forEach((k, i) => { if (b.buffies?.[k]) (seenBuffies[b.id - 16_000_000] ??= [0, 0, 0])[i]++; });
       const own = new Map(p.brawlers.map((b) => [b.id, b.power]));
       for (const b of log.items) {
         if (b.battle?.type !== 'soloRanked' || now - Date.parse(b.battleTime.replace(/^(\d{4})(\d\d)(\d\d).*/, '$1-$2-$3')) > 3 * 864e5) continue;
@@ -85,6 +89,8 @@ for (const k of new Set([...Object.keys(old), ...Object.keys(trial)])) {
 writeFileSync(tf, JSON.stringify(old));
 console.log(JSON.stringify({ stop: stop || 'время вышло', added: store.added, dup: store.dup, queue: known.size, ...counters, avgMs: Math.round(counters.ms / Math.max(1, counters.ok)) }));
 if (stop && !store.added) process.exit(1);
+
+writeFileSync(bf, JSON.stringify(seenBuffies));
 
 // Каталог: актуальные бойцы, названия способностей, снаряжение (id 16000000+).
 const cat = await get<{ items: unknown[] }>('/brawlers').catch(() => null);

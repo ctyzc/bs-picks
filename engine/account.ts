@@ -1,3 +1,4 @@
+import { L } from './i18n.ts';
 // Профиль игрока: кого можно взять и какие поправки к силе. Поправки — оценка, не статистика.
 export interface PlayerBrawler {
   id: number; name: string; power: number; trophies: number; highestTrophies: number; prestigeLevel?: number;
@@ -9,20 +10,29 @@ export interface Ready { playable: boolean; trial: boolean; bonus: number; missi
 const BASE = 16_000_000;
 export const RANKED_POWER = 11;
 
-export function readiness(p: Profile, id: number, trial: Set<number>, hasHyper = true): Ready {
+/** Что у бойца вообще бывает. Не существующее в игре не считаем недостающим. */
+export interface Avail { gadgets: number; stars: number; hyper: boolean; buffies: [gadget: boolean, star: boolean, hyper: boolean] }
+export function availOf(cat: { starPowers: unknown[]; gadgets: unknown[]; hyperCharges?: unknown[] } | undefined, seed: Set<number>, seen: Record<string, number[]> | undefined, id: number): Avail {
+  const s = seen?.[id], known = seed.has(id);
+  // баффи: либо боец в списке вики, либо эта баффи хоть у кого-то реально встретилась в профилях
+  const has = (k: number) => known || (s?.[k] ?? 0) > 0;
+  return { gadgets: cat?.gadgets.length ?? 0, stars: cat?.starPowers.length ?? 0, hyper: !!cat?.hyperCharges?.length, buffies: [has(0), has(1), has(2)] };
+}
+export function readiness(p: Profile, id: number, trial: Set<number>, av: Avail): Ready {
   const b = p.brawlers.find((x) => x.id === BASE + id);
   // бесплатный боец сезона приходит полностью прокачанным
   if (trial.has(id) && (!b || b.power < RANKED_POWER)) return { playable: true, trial: true, bonus: 0, missing: [] };
-  if (!b) return { playable: false, trial: false, bonus: 0, missing: ['боец не открыт'] };
-  if (b.power < RANKED_POWER) return { playable: false, trial: false, bonus: 0, missing: [`сила ${b.power} из ${RANKED_POWER}`] };
+  if (!b) return { playable: false, trial: false, bonus: 0, missing: [L('боец не открыт', 'not unlocked')] };
+  if (b.power < RANKED_POWER) return { playable: false, trial: false, bonus: 0, missing: [L(`сила ${b.power} из ${RANKED_POWER}`, `power ${b.power} of ${RANKED_POWER}`)] };
   let z = 0; const missing: string[] = [];
-  if (!b.gadgets.length) { z -= 0.07; missing.push('нет гаджета'); } else if (b.gadgets.length < 2) { z -= 0.01; missing.push('один гаджет'); }
-  if (!b.starPowers.length) { z -= 0.07; missing.push('нет пассивки'); } else if (b.starPowers.length < 2) { z -= 0.01; missing.push('одна пассивка'); }
-  if (hasHyper && !b.hyperCharges?.length) { z -= 0.1; missing.push('нет гиперзаряда'); }
-  if (b.gears.length < 2) { z -= 0.03 * (2 - b.gears.length); missing.push(`снаряжение ${b.gears.length} из 2`); }
-  if (b.buffies) {
-    const lack = (['gadget', 'starPower', 'hyperCharge'] as const).filter((k) => b.buffies![k] === false).length;
-    if (lack) { z -= 0.02 * lack; missing.push(`баффи ${3 - lack} из 3`); }
+  if (av.gadgets && !b.gadgets.length) { z -= 0.07; missing.push(L('нет гаджета', 'no gadget')); } else if (b.gadgets.length < Math.min(2, av.gadgets)) { z -= 0.01; missing.push(L('один гаджет', 'one gadget')); }
+  if (av.stars && !b.starPowers.length) { z -= 0.07; missing.push(L('нет пассивки', 'no star power')); } else if (b.starPowers.length < Math.min(2, av.stars)) { z -= 0.01; missing.push(L('одна пассивка', 'one star power')); }
+  if (av.hyper && !b.hyperCharges?.length) { z -= 0.1; missing.push(L('нет гиперзаряда', 'no hypercharge')); }
+  if (b.gears.length < 2) { z -= 0.03 * (2 - b.gears.length); missing.push(L(`снаряжение ${b.gears.length} из 2`, `gears ${b.gears.length} of 2`)); }
+  const all = av.buffies.filter(Boolean).length;
+  if (all && b.buffies) {
+    const own = [b.buffies.gadget, b.buffies.starPower, b.buffies.hyperCharge].filter((x, k) => x && av.buffies[k]).length;
+    if (own < all) { z -= 0.02 * (all - own); missing.push(L(`баффи ${own} из ${all}`, `buffies ${own} of ${all}`)); }
   }
   // опыт: кубки на бойце; не больше +0.06
   z += Math.min(0.06, Math.max(0, (b.highestTrophies - 500) / 25000)) - (b.highestTrophies < 300 ? 0.04 : 0);
