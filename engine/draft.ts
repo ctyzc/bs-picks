@@ -56,7 +56,7 @@ const usedOf = (v: MapView, d: Draft) => { const u = new Uint8Array(v.n); for (c
 export const outlook = (v: MapView, d: Draft) => (d.format === 'blind' ? value(v, d.us, d.them) : expect(v, d, d.us, d.them, usedOf(v, d), 0));
 
 /** Осторожность к редким бойцам: их берут в основном те, кто ими живёт, поэтому винрейт завышен. */
-export const caution = (n: number) => -0.14 / (1 + n / 30);
+export const caution = (n: number) => -0.08 / (1 + n / 30);
 
 export interface Reason { kind: 'map' | 'vs' | 'with' | 'risk' | 'safe' | 'acc'; who?: number; delta: number; n?: number }
 export interface Advice { i: number; win: number; z: number; now: number; reasons: Reason[] }

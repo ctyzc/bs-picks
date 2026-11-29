@@ -92,3 +92,20 @@ export function temperature(f: Fit, data: Sample[], pairs = true): number {
   return +best.toFixed(2);
 }
 export function rescale(f: Fit, t: number): Fit { const k = (a: Float32Array) => a.map((x) => x * t); return { ...f, g: k(f.g), m: k(f.m), p: k(f.p), sG: k(f.sG), sM: k(f.sM), mG: k(f.mG), mM: k(f.mM) }; }
+
+/** Насколько бойца берут на карте чаще (+) или реже (−), чем в целом: log-отношение долей, в пределах ±2. Исходов боёв не использует. */
+export function familiarity(data: Sample[], d: Dims): Float32Array {
+  const c = new Float64Array(d.maps * d.n), t = new Float64Array(d.maps), g = new Float64Array(d.n);
+  for (const s of data) for (const i of [...s.a, ...s.b]) { c[s.map * d.n + i]++; t[s.map]++; g[i]++; }
+  const G = g.reduce((a, b) => a + b, 0);
+  return Float32Array.from(c, (x, k) => { const m = Math.floor(k / d.n), p = (g[k % d.n] + 1) / (G + d.n); return Math.max(-2, Math.min(2, Math.log((x + 200 * p) / ((t[m] + 200) * p)))); });
+}
+/** Вес этого сигнала: одномерная подгонка на отдельной выборке. 0, если он не помогает. */
+export function fitFamiliarity(f: Fit, fam: Float32Array, data: Sample[], pairs = true) {
+  const n = f.d.n, z = data.map((s) => logit(f, s, pairs)), x = data.map((s) => s.a.reduce((q, i) => q + fam[s.map * n + i], 0) - s.b.reduce((q, i) => q + fam[s.map * n + i], 0));
+  const ll = (b: number) => data.reduce((l, s, i) => { const m = (s.y ? 1 : -1) * (z[i] + b * x[i]); return l + Math.log1p(Math.exp(-m)); }, 0) / data.length;
+  let best = 0, bl = ll(0);
+  for (let b = -0.1; b <= 0.2; b += 0.005) { const l = ll(b); if (l < bl - 2e-5) { bl = l; best = b; } }
+  return { b: Math.max(0, +best.toFixed(3)), before: ll(0), after: bl };
+}
+export function addFamiliarity(f: Fit, fam: Float32Array, b: number): Fit { return { ...f, p: f.p.map((v, i) => v + b * fam[i]) }; }

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { readRows, type MapInfo } from '../collector/store.ts';
-import { fit, rescale, score, temperature, PRIORS, type Sample, type Priors } from './fit.ts';
+import { addFamiliarity, familiarity, fit, fitFamiliarity, rescale, score, temperature, PRIORS, type Sample, type Priors } from './fit.ts';
 
 const DIR = process.env.DATA_DIR ?? '.data';
 const maps: MapInfo[] = JSON.parse(readFileSync(`${DIR}/maps.json`, 'utf8'));
@@ -40,10 +40,13 @@ for (const c of [0.35, 0.5, 0.75, 1, 1.5]) {
   console.log('пары ×' + c, 'выбор:', v.logloss.toFixed(5));
   if (v.logloss < best.ll) best = { c, ll: v.logloss, f };
 }
-const T = temperature(best.f, va, best.c > 0), final = score(rescale(best.f, T), te, best.c > 0);
+const famTr = familiarity(tr, d), FB = fitFamiliarity(best.f, famTr, va, best.c > 0);
+const tuned = addFamiliarity(best.f, famTr, FB.b);
+console.log('редкость пика: вес', FB.b, 'выбор', FB.before.toFixed(5), '->', FB.after.toFixed(5), '| контроль', score(best.f, te, best.c > 0).logloss.toFixed(5), '->', score(tuned, te, best.c > 0).logloss.toFixed(5));
+const T = temperature(tuned, va, best.c > 0), final = score(rescale(tuned, T), te, best.c > 0);
 console.log('множитель уверенности', T, JSON.stringify(final.calib));
 console.log('только сила, выбор:', baseVa.logloss.toFixed(5), '| контроль', te.length, 'сила:', base.logloss.toFixed(5), base.acc.toFixed(4), 'модель c=' + best.c, final.logloss.toFixed(5), final.acc.toFixed(4));
-const f = rescale(fit(samples, d, best.c ? scale(best.c) : PRIORS, { pairs: best.c > 0 }), T);
+const f = rescale(addFamiliarity(fit(samples, d, best.c ? scale(best.c) : PRIORS, { pairs: best.c > 0 }), familiarity(samples, d), FB.b), T);
 
 // Счётчики: карта×боец, пары, баны.
 const N = n * n, mp = maps.length;
