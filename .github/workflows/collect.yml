@@ -2,7 +2,7 @@ name: Сбор боёв
 on:
   push:
     branches: [v2]
-    paths: ['collector/crawl.ts', 'collector/sets.ts', 'collector/store.ts', 'collector/api.ts', '.github/workflows/collect.yml', 'collector/run.txt']
+    paths: ['collector/crawl.ts', 'collector/sets.ts', 'collector/store.ts', 'collector/queue.ts', 'collector/api.ts', '.github/workflows/collect.yml', 'collector/run.txt']
   schedule:
     - cron: '23 */2 * * *'
   workflow_dispatch:

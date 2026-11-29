@@ -3,16 +3,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { get, encTag, counters, RateLimited } from './api.ts';
 import { groupSets, type ApiBattle } from './sets.ts';
 import { Store } from './store.ts';
+import { keepBest, pickBatch, type Node } from './queue.ts';
 
 const MINUTES = Number(process.env.COLLECT_MINUTES ?? 20);
 const DATA = process.env.DATA_DIR ?? '.data';
 const CACHE = process.env.CACHE_DIR ?? '.cache';
 const MIN_RANK = 10;            // Diamond и выше
-const REVISIT = 8 * 3600_000;   // не чаще раза в 8 часов
+const REVISIT = 4 * 3600_000;   // не чаще раза в 4 часа: 25 боёв ранкеда набираются быстро
 const MAX_TAGS = 60_000;
 const WORKERS = 5;
 
-type Node = { r: number; seen: number; next: number };
 mkdirSync(CACHE, { recursive: true });
 const file = `${CACHE}/queue.json`;
 const known = new Map<string, Node>(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []);
@@ -24,17 +24,6 @@ for (const r of ['global', 'RU', 'DE', 'BR', 'US', 'JP', 'KR']) {
   if (known.size > 5000) break;
   const lb = await get<{ items: { tag: string }[] }>(`/rankings/${r}/players?limit=200`);
   for (const p of lb?.items ?? []) if (!known.has(p.tag)) known.set(p.tag, { r: 0, seen: 0, next: 0 });
-}
-
-// Корзины по рангу: сначала высокие ранги, но часть запросов всегда идёт на Diamond и новичков очереди.
-function pickBatch(n: number): string[] {
-  const now = Date.now();
-  const due = [...known].filter(([, v]) => v.next <= now);
-  const hi = due.filter(([, v]) => v.r >= 13), lo = due.filter(([, v]) => v.r < 13);
-  hi.sort((x, y) => y[1].seen - x[1].seen);
-  lo.sort((x, y) => y[1].r - x[1].r || y[1].seen - x[1].seen);
-  const h = hi.slice(0, Math.ceil(n * 0.85));
-  return [...h, ...lo.slice(0, n - h.length)].map(([t]) => t);
 }
 
 let batch: string[] = [], stop = '';
@@ -73,7 +62,7 @@ async function visit(tag: string) {
 }
 async function worker() {
   while (!stop && Date.now() < end) {
-    if (!batch.length) batch = pickBatch(400);
+    if (!batch.length) batch = pickBatch(known, 400, Date.now());
     const tag = batch.shift();
     if (!tag) { await new Promise((r) => setTimeout(r, 3000)); continue; }
     try { await visit(tag); }
@@ -83,7 +72,7 @@ async function worker() {
 await Promise.all(Array.from({ length: WORKERS }, worker));
 
 store.save(Date.now());
-const keep = [...known].sort((x, y) => y[1].seen - x[1].seen).slice(0, MAX_TAGS);
+const keep = keepBest(known, MAX_TAGS);
 writeFileSync(file, JSON.stringify(keep));
 
 // Бесплатные бойцы: складываем с прошлыми днями, старое затухает.
