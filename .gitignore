@@ -5,3 +5,4 @@ dist/
 .DS_Store
 .wrangler/
 .dev.vars
+web/public/model.json
