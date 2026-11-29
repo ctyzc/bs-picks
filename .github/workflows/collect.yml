@@ -1,0 +1,62 @@
+name: Сбор боёв
+on:
+  push:
+    branches: [v2]
+    paths: ['collector/crawl.ts', 'collector/sets.ts', 'collector/store.ts', 'collector/api.ts', '.github/workflows/collect.yml', 'collector/run.txt']
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: collect
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      BS_API_KEY: ${{ secrets.BS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Прошлые данные
+        run: |
+          if git ls-remote --exit-code origin data >/dev/null; then
+            git fetch -q --depth 1 origin data
+            mkdir -p .data && git archive FETCH_HEAD | tar x -C .data
+          fi
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache
+          key: queue-${{ github.run_id }}
+          restore-keys: queue-
+      - name: Сбор
+        run: |
+          push_data() {
+            rm -rf /tmp/pub && mkdir /tmp/pub && cp -R .data/. /tmp/pub/ && rm -rf /tmp/pub/.git
+            cd /tmp/pub && git init -q -b data && git add -A
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "data $(date -u +%FT%TZ)"
+            git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+            cd - >/dev/null
+          }
+          rounds=1; [ "$GITHUB_EVENT_NAME" = push ] && rounds=$(cat collector/run.txt 2>/dev/null || echo 1)
+          for i in $(seq 1 "$rounds"); do
+            COLLECT_MINUTES=20 node collector/crawl.ts
+            if [ -f model/train.ts ]; then node model/train.ts || echo "::warning::обучение не прошло, остаётся прошлая модель"; fi
+            push_data
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .cache
+          key: queue-${{ github.run_id }}
+      - name: Не дать GitHub выключить расписание
+        if: github.event_name == 'schedule'
+        run: gh workflow enable collect.yml -R "$GITHUB_REPOSITORY" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
