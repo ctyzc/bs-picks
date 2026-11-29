@@ -27,15 +27,24 @@ describe('этапы драфта', () => {
     const full = run(empty({ map: 1, bansDone: true }), ...put(1, 2, 3, 4, 5, 6), { t: 'clear', s: { kind: 'us', i: 1 } }); expect(stage(full)).toBe('pick'); expect(stage(run(full, ...put(8)))).toBe('done');
   });
   it('ссылка сохраняет драфт, испорченная отвергается', () => {
-    const s = run(empty({ map: 15000011, me: 2 }), ...put(1, 2, 3, 1, 5, 6, 7, 8)); expect(unpack(pack(s))).toEqual({ ...s, past: [] });
+    const s = run(empty({ map: 15000011, me: 2, coin: true }), ...put(1, 2, 3, 1, 5, 6, 7, 8)); expect(unpack(pack(s))).toEqual({ ...s, past: [] });
     for (const h of ['', 'x', '1.u.1.1-1-.7--.7--.', '1.u.1.7--.7--.--.']) expect(unpack(h)).toBe(null);
     expect(unpack('15000011.m.u.1.-----.--.--.')).toBe(null); // ссылка старой версии
   });
-  it('монетка, потом карта, потом баны; смена карты не спрашивает монетку, новый матч спрашивает', () => {
-    const a = empty(); expect(a.coin).toBe(false);
-    const b = run(a, { t: 'coin', v: 'them' }); expect([b.coin, b.first, b.map]).toEqual([true, 'them', null]);
-    const c = run(b, { t: 'map', id: 5 }); expect(stage(c)).toBe('ban');
-    const d = run(c, { t: 'newMap' }); expect([d.coin, d.first, d.map]).toEqual([true, 'them', null]); expect(run(d, { t: 'toCoin' }).coin).toBe(false);
-    const done = run(empty({ map: 5, bansDone: true }), ...put(1, 2, 3, 4, 5, 6)); expect(run(done, { t: 'newMap' }).coin).toBe(false);
+  it('карта, потом монетка, потом баны', () => {
+    const a = empty(); expect([a.map, a.coin]).toEqual([null, false]);
+    const b = run(a, { t: 'map', id: 5 }); expect([b.map, b.coin]).toEqual([5, false]);
+    const c = run(b, { t: 'coin', v: 'them' }); expect([c.map, c.coin, c.first, stage(c)]).toEqual([5, true, 'them', 'ban']);
+    expect(run(b, { t: 'toMap' }).map).toBe(null);
+  });
+  it('смена карты посреди драфта не спрашивает монетку, новый матч и сброс ведут себя по-своему', () => {
+    const c = run(empty(), { t: 'map', id: 5 }, { t: 'coin', v: 'them' }), d = run(c, { t: 'newMap' }, { t: 'map', id: 6 });
+    expect([d.map, d.coin, d.first]).toEqual([6, true, 'them']);
+    expect(run(c, ...put(1), { t: 'reset' })).toMatchObject({ map: 5, coin: true, first: 'them' });
+    const done = run(empty({ map: 5, coin: true, bansDone: true }), ...put(1, 2, 3, 4, 5, 6), { t: 'newMap' }); expect([done.map, done.coin]).toEqual([null, false]);
+  });
+  it('перезагрузка на экране монетки его не пропускает', () => {
+    const b = run(empty(), { t: 'map', id: 5 }); expect(unpack(pack(b))).toMatchObject({ map: 5, coin: false });
+    expect(unpack(pack(run(b, { t: 'coin', v: 'us' })))).toMatchObject({ coin: true, first: 'us' });
   });
 });

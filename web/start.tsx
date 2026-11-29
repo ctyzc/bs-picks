@@ -12,14 +12,19 @@ type Dispatch = (a: Act) => void;
 const coinText = (s: Side) => (s === 'us' ? L('Первыми идём мы, синие', 'We go first, blue') : L('Первым идёт соперник, красные', 'The enemy goes first, red'));
 const coinSrc = (s: Side) => `./coin-${s}.png`;
 
-/** Первый экран: какая монетка выпала в игре. */
-export function CoinScreen({ act }: { act: Dispatch }) {
+/** Второй экран: какая монетка выпала в игре. */
+export function CoinScreen({ map, act }: { map: GameMap; act: Dispatch }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if ((e.key === 'Escape' || e.key === 'Backspace') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); act({ t: 'toMap' }); } };
+    addEventListener('keydown', key); return () => removeEventListener('keydown', key);
+  }, []);
   return <main class="coins" aria-label={L('Какая команда идёт первой', 'Which team goes first')}>
     {(['them', 'us'] as const).map((s) => <button key={s} class="coin" aria-label={coinText(s)} title={coinText(s)} onClick={() => act({ t: 'coin', v: s })}><img src={coinSrc(s)} width={308} height={308} alt="" draggable={false} /></button>)}
+    <button class="picked" title={L('Выбрать другую карту', 'Choose another map')} onClick={() => act({ t: 'toMap' })}><span class="thumb"><img src={mapImg(map.id)} alt="" draggable={false} /></span><b>{mapName(map.name)}</b></button>
   </main>;
 }
 
-/** Второй экран: поиск карты. Печатать можно сразу, список под полем свой. */
+/** Первый экран: поиск карты. Печатать можно сразу, список под полем свой. */
 export function MapSearch({ s, act }: { s: DraftState; act: Dispatch }) {
   const [q, setQ] = useState(''), [open, setOpen] = useState(false), [cur, setCur] = useState(0);
   const ref = useRef<HTMLInputElement>(null), list = useRef<HTMLUListElement>(null), box = useRef<HTMLDivElement>(null);
@@ -50,14 +55,13 @@ export function MapSearch({ s, act }: { s: DraftState; act: Dispatch }) {
             if (e.key === 'ArrowDown') { e.preventDefault(); show ? setCur((c) => Math.min(shown.length - 1, c + 1)) : setOpen(true); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); setCur((c) => Math.max(0, c - 1)); }
             else if (e.key === 'Enter') { e.preventDefault(); if (show) pick(shown[cur]); }
-            else if (e.key === 'Escape') { if (show) { setQ(''); setOpen(false); } else act({ t: 'toCoin' }); }
-            else if (e.key === 'Backspace' && !q && !open) { e.preventDefault(); act({ t: 'toCoin' }); }
+            else if (e.key === 'Escape') { if (show) { setQ(''); setOpen(false); } }
           }} /></label>
       {show && (shown.length ? <ul id="maplist" class="drop" role="listbox" aria-label={L('Карты', 'Maps')} ref={list}>{shown.map((m, i) =>
         <li key={m.id} id={`map-${m.id}`} role="option" aria-selected={i === cur} class={i === cur ? 'on' : ''} onPointerMove={() => i !== cur && setCur(i)} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(m)}>
           <span class="thumb"><img src={mapImg(m.id)} alt="" loading="lazy" draggable={false} /></span><span class="txt"><b>{mapName(m.name)}</b></span><span class="md"><span class={'mode m-' + m.mode} />{modeName(m.mode)}</span></li>)}</ul>
         : <p class="drop none">{L('Такой карты в этом сезоне нет. Попробуй название режима.', 'No such map this season. Try a mode name.')}</p>)}
     </div>
-    <button class="coin small" aria-label={L('Сменить монетку', 'Change the coin')} title={coinText(s.first)} onClick={() => act({ t: 'toCoin' })}><img src={coinSrc(s.first)} width={308} height={308} alt="" draggable={false} /></button>
+    {s.coin && <button class="coin small" aria-label={L('Сменить монетку', 'Change the coin')} title={coinText(s.first)} onClick={() => act({ t: 'toCoin' })}><img src={coinSrc(s.first)} width={308} height={308} alt="" draggable={false} /></button>}
   </main>;
 }

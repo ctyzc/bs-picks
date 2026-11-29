@@ -52,7 +52,8 @@ export function DraftPage({ model, raw, acc, trial, openAccount }: { model: Mode
   // смена хода возвращает к советам; баны соперника вписывают по сетке, советовать там нечего
   const foeBan = slot?.kind === 'ban' && slot.i >= 3;
   useEffect(() => setView('tips'), [st, slot?.kind]);
-  if (!map) return s.coin ? <MapSearch s={s} act={act} /> : <CoinScreen act={act} />;
+  if (!map) return <MapSearch s={s} act={act} />;
+  if (!s.coin) return <CoinScreen map={map} act={act} />;
   const tips = (foeBan ? [] : res?.bans ?? res?.picks ?? res?.threats ?? []).map((a) => model.ids[a.i]);
   const put = (id: number) => act({ t: 'put', id });
   const mine = s.me !== null ? s.us[s.me] : null, myTurn = slot?.kind === 'us' && slot.i === s.me;

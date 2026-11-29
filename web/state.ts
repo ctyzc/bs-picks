@@ -6,14 +6,14 @@ export type Stage = 'ban' | 'pick' | 'done';
 /** bans: 0–2 наши, 3–5 соперника. Команды банят вслепую, поэтому один боец может быть в обеих половинах. */
 export interface DraftState {
   map: number | null; first: Side; bansDone: boolean;
-  /** Монетка уже выбрана, дальше карта. */
+  /** Монетка выбрана. Порядок: карта, монетка, баны, пики. */
   coin: boolean;
   bans: (number | null)[]; us: (number | null)[]; them: (number | null)[];
   me: number | null; target: Slot | null; past: string[];
 }
-export const empty = (o: Partial<DraftState> = {}): DraftState => ({ map: null, first: 'us', coin: o.map != null, bansDone: false, bans: Array(6).fill(null), us: Array(3).fill(null), them: Array(3).fill(null), me: null, target: null, past: [], ...o });
+export const empty = (o: Partial<DraftState> = {}): DraftState => ({ map: null, first: 'us', coin: false, bansDone: false, bans: Array(6).fill(null), us: Array(3).fill(null), them: Array(3).fill(null), me: null, target: null, past: [], ...o });
 export type Act =
-  | { t: 'map'; id: number } | { t: 'coin'; v: Side } | { t: 'toCoin' } | { t: 'me'; i: number | null }
+  | { t: 'map'; id: number } | { t: 'coin'; v: Side } | { t: 'toCoin' } | { t: 'toMap' } | { t: 'me'; i: number | null }
   | { t: 'put'; id: number } | { t: 'clear'; s: Slot } | { t: 'target'; s: Slot | null } | { t: 'stage'; v: 'ban' | 'pick' } | { t: 'undo' } | { t: 'reset' } | { t: 'newMap' } | { t: 'load'; s: DraftState };
 
 export const stage = (s: DraftState): Stage => (!s.bansDone ? 'ban' : [...s.us, ...s.them].every((x) => x !== null) && !s.target ? 'done' : 'pick');
@@ -46,6 +46,7 @@ export function reduce(s: DraftState, a: Act): DraftState {
     case 'map': return { ...s, map: a.id, past: [] };
     case 'coin': return { ...s, first: a.v, coin: true };
     case 'toCoin': return { ...s, coin: false };
+    case 'toMap': return { ...s, map: null };
     case 'me': return { ...s, me: a.i };
     case 'put': {
       const slot = nextSlot(s);
@@ -57,17 +58,17 @@ export function reduce(s: DraftState, a: Act): DraftState {
     case 'target': return { ...s, target: a.s };
     case 'stage': return { ...s, bansDone: a.v === 'pick', target: null, past: push(s) };
     case 'undo': { const p = s.past.at(-1); return p ? { ...JSON.parse(p), me: s.me, target: null, past: s.past.slice(0, -1) } : s; }
-    case 'reset': return empty({ map: s.map, first: s.first, me: s.me, past: push(s) });
+    case 'reset': return empty({ map: s.map, first: s.first, coin: s.coin, me: s.me, past: push(s) });
     // посреди драфта меняют ошибочную карту, а после конца начинается новый матч с новой монеткой
     case 'newMap': return empty({ first: s.first, coin: stage(s) !== 'done' });
     case 'load': return a.s;
   }
 }
-export const pack = (s: DraftState) => [s.map ?? 0, s.first[0], s.bansDone ? 1 : 0, ...[s.bans, s.us, s.them].map((a) => a.map((x) => x ?? '').join('-')), s.me ?? ''].join('.');
+export const pack = (s: DraftState) => [s.map ?? 0, s.coin ? s.first[0] : 'x', s.bansDone ? 1 : 0, ...[s.bans, s.us, s.them].map((a) => a.map((x) => x ?? '').join('-')), s.me ?? ''].join('.');
 export function unpack(h: string): DraftState | null {
   const p = h.split('.'); if (p.length !== 7 || !/^\d+$/.test(p[0])) return null;
   const list = (t: string, n: number) => { const a = t.split('-').map((x) => (/^\d{1,3}$/.test(x) ? +x : null)); return Array.from({ length: n }, (_, i) => a[i] ?? null); };
-  const s = empty({ map: +p[0] || null, first: p[1] === 't' ? 'them' : 'us', bansDone: p[2] === '1', bans: list(p[3], 6), us: list(p[4], 3), them: list(p[5], 3), me: /^[012]$/.test(p[6]) ? +p[6] : null });
+  const s = empty({ map: +p[0] || null, first: p[1] === 't' ? 'them' : 'us', coin: p[1] !== 'x', bansDone: p[2] === '1', bans: list(p[3], 6), us: list(p[4], 3), them: list(p[5], 3), me: /^[012]$/.test(p[6]) ? +p[6] : null });
   const uniq = (a: number[]) => new Set(a).size === a.length, picks = [...has(s.us), ...has(s.them)], bans = has(s.bans);
   return uniq(picks) && uniq(has(s.bans.slice(0, 3))) && uniq(has(s.bans.slice(3))) && !picks.some((x) => bans.includes(x)) ? s : null;
 }
