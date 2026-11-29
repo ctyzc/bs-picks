@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { readRows, type MapInfo } from '../collector/store.ts';
-import { fit, score, PRIORS, type Sample, type Priors } from './fit.ts';
+import { fit, rescale, score, temperature, PRIORS, type Sample, type Priors } from './fit.ts';
 
 const DIR = process.env.DATA_DIR ?? '.data';
 const maps: MapInfo[] = JSON.parse(readFileSync(`${DIR}/maps.json`, 'utf8'));
@@ -34,14 +34,16 @@ const tr = samples.filter((s) => s.h > 1), va = samples.filter((s) => s.h === 1)
 // Базовый вариант: только сила бойцов на карте, без пар.
 const fBase = fit(tr, d, PRIORS, { pairs: false }), baseVa = score(fBase, va, false), base = score(fBase, te, false);
 const scale = (c: number): Priors => ({ ...PRIORS, sG: PRIORS.sG * c, sM: PRIORS.sM * c, mG: PRIORS.mG * c, mM: PRIORS.mM * c });
-let best = { c: 0, ll: baseVa.logloss, t: base };
+let best = { c: 0, ll: baseVa.logloss, f: fBase };
 for (const c of [0.35, 0.5, 0.75, 1, 1.5]) {
   const f = fit(tr, d, scale(c)), v = score(f, va);
   console.log('пары ×' + c, 'выбор:', v.logloss.toFixed(5));
-  if (v.logloss < best.ll) best = { c, ll: v.logloss, t: score(f, te) };
+  if (v.logloss < best.ll) best = { c, ll: v.logloss, f };
 }
-console.log('только сила, выбор:', baseVa.logloss.toFixed(5), '| контроль', te.length, 'сила:', base.logloss.toFixed(5), base.acc.toFixed(4), 'модель c=' + best.c, best.t.logloss.toFixed(5), best.t.acc.toFixed(4));
-const f = fit(samples, d, best.c ? scale(best.c) : PRIORS, { pairs: best.c > 0 });
+const T = temperature(best.f, va, best.c > 0), final = score(rescale(best.f, T), te, best.c > 0);
+console.log('множитель уверенности', T, JSON.stringify(final.calib));
+console.log('только сила, выбор:', baseVa.logloss.toFixed(5), '| контроль', te.length, 'сила:', base.logloss.toFixed(5), base.acc.toFixed(4), 'модель c=' + best.c, final.logloss.toFixed(5), final.acc.toFixed(4));
+const f = rescale(fit(samples, d, best.c ? scale(best.c) : PRIORS, { pairs: best.c > 0 }), T);
 
 // Счётчики: карта×боец, пары, баны.
 const N = n * n, mp = maps.length;
@@ -80,6 +82,6 @@ writeFileSync(`${DIR}/model.json`, JSON.stringify({
   trial: Object.entries(trial).filter(([, [c, b]]) => c >= 8 && b / c >= 0.08 && b >= 2).sort((x, y) => y[1][1] - x[1][1]).slice(0, 8).map(([id]) => +id),
   catalog,
   info: { sets: samples.length, from: days[0], to: days.at(-1), byRank, byMode: Object.fromEntries(modes.map((m, i) => [m, byMode[i]])),
-    test: { n: te.length, base: { logloss: base.logloss, acc: base.acc }, model: { logloss: best.t.logloss, acc: best.t.acc, pairs: best.c }, calib: best.t.calib } },
+    test: { n: te.length, base: { logloss: base.logloss, acc: base.acc }, model: { logloss: final.logloss, acc: final.acc, pairs: best.c }, calib: final.calib } },
 }));
 console.log('модель готова:', samples.length, 'драфтов,', n, 'бойцов,', mp, 'карт');

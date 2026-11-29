@@ -6,3 +6,4 @@ dist/
 .wrangler/
 .dev.vars
 web/public/model.json
+web/.env*.local

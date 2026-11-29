@@ -42,7 +42,7 @@ jobs:
             git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
             cd - >/dev/null
           }
-          rounds=1; [ "$GITHUB_EVENT_NAME" = push ] && rounds=$(cat collector/run.txt 2>/dev/null || echo 1)
+          rounds=1; [ "$GITHUB_EVENT_NAME" = push ] && rounds=$(head -1 collector/run.txt 2>/dev/null || echo 1)
           for i in $(seq 1 "$rounds"); do
             COLLECT_MINUTES=20 node collector/crawl.ts
             if [ -f model/train.ts ]; then node model/train.ts || echo "::warning::обучение не прошло, остаётся прошлая модель"; fi

@@ -84,3 +84,11 @@ export function score(f: Fit, data: Sample[], pairs = true) {
   }
   return { logloss: ll / w, acc: hit / w, n: w, calib: bins.filter((b) => b[0] >= 30).map((b) => ({ n: b[0], said: +(b[1] / b[0]).toFixed(3), was: +(b[2] / b[0]).toFixed(3) })) };
 }
+
+/** Множитель уверенности: подбираем на отдельной выборке, чтобы «72%» и правда значило 72%. */
+export function temperature(f: Fit, data: Sample[], pairs = true): number {
+  const z = data.map((s) => logit(f, s, pairs)); let best = 1, bl = Infinity;
+  for (let t = 0.5; t <= 1.2; t += 0.02) { let l = 0; data.forEach((s, i) => { const m = (s.y ? z[i] : -z[i]) * t; l += Math.log1p(Math.exp(-m)); }); if (l < bl) { bl = l; best = t; } }
+  return +best.toFixed(2);
+}
+export function rescale(f: Fit, t: number): Fit { const k = (a: Float32Array) => a.map((x) => x * t); return { ...f, g: k(f.g), m: k(f.m), p: k(f.p), sG: k(f.sG), sM: k(f.sM), mG: k(f.mG), mM: k(f.mM) }; }

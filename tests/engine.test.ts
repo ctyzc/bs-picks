@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { enemyThreats, ORDER, suggest, suggestBans, turn, type Draft } from '../engine/draft.ts';
+import { enemyThreats, ORDER, outlook, suggest, suggestBans, turn, type Draft } from '../engine/draft.ts';
 import { value, type MapView } from '../engine/model.ts';
 import { entry, find } from '../engine/search-text.ts';
 import { cleanTag, readiness, type Profile } from '../engine/account.ts';
@@ -43,6 +43,12 @@ describe('советы', () => {
     expect(suggest(v, D({ first: 'them', them: [50, 51, 52], us: [60, 61] }))[0].i).toBe(7);
   });
   it('симметрия оценки', () => { const v = view(); expect(value(v, [1, 2, 3], [4, 5, 6])).toBeCloseTo(-value(v, [4, 5, 6], [1, 2, 3]), 5); });
+  it('прогноз пустого драфта симметричен и без перекоса', () => {
+    const v = view();
+    expect(outlook(v, D({ first: 'us' })) + outlook(v, D({ first: 'them' }))).toBeCloseTo(0, 4);
+    const flat = view((v) => { v.str.fill(0.3); v.mat.fill(0); v.syn.fill(0); });
+    expect(outlook(flat, D())).toBeCloseTo(0, 5);
+  });
   it('поправка аккаунта меняет порядок', () => {
     const v = view((v) => { v.str.fill(0); v.mat.fill(0); v.syn.fill(0); v.str[7] = 0.3; v.str[8] = 0.25; });
     const d = { first: 'them' as const, us: [1, 2], them: [3, 4, 5] };

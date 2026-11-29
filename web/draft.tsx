@@ -6,7 +6,7 @@ import { CLS_RU, type GameMap } from '../engine/knowledge.ts';
 import { readiness, type Profile } from '../engine/account.ts';
 import { entry, find } from '../engine/search-text.ts';
 import { MODES_RU } from '../knowledge/names.ts';
-import { brawlerEntries, catalogOf, en, KNOW, mapRu, MAPS, num, pct, pp, ru, title } from './data.ts';
+import { brawlerEntries, catalogOf, en, KNOW, mapRu, MAPS, num, pct, pct1, pp, ru, title } from './data.ts';
 import { Face, Icon, MapBoard } from './parts.tsx';
 import { BrawlerSearch } from './search.tsx';
 import { nextSlot, shareUrl, store, taken, useDraft, type DraftState, type League, type Slot } from './state.ts';
@@ -50,6 +50,7 @@ export function DraftPage({ model, raw, acc, trial, openAccount }: { model: Mode
   }, [s, map, mi, acc, trial, model]);
   const res = useEngine(model, raw, ask);
   const entries = useMemo(() => brawlerEntries(model.ids.filter((id) => !used.has(id))), [model, used]);
+  const all = useMemo(() => brawlerEntries(model.ids), [model]);
   const list: { id: number }[] = (res?.bans ?? res?.picks ?? res?.threats ?? []).map((a) => ({ id: model.ids[a.i] }));
   const put = (id: number) => act({ t: 'put', id });
   if (!map) return <MapPick model={model} s={s} act={act} />;
@@ -70,7 +71,7 @@ export function DraftPage({ model, raw, acc, trial, openAccount }: { model: Mode
     </section>
     <Team side="us" s={s} slot={slot} act={act} acc={acc} openAccount={openAccount} />
     <section class="center">
-      <div class="odds" aria-live="polite"><span style={{ width: pct(win ?? 0.5) }} /><b>{win === null ? '…' : pct(win)}</b><small>{full ? 'шанс взять матч' : 'прогноз при хороших пиках'}</small></div>
+      <div class="odds" aria-live="polite"><span style={{ width: pct(win ?? 0.5) }} /><b>{win === null ? '…' : pct1(win)}</b><small>{full ? 'шанс взять матч' : 'прогноз при хороших пиках'}</small></div>
       <div class="board-wrap"><MapBoard map={map} us={s.us} them={s.them} /></div>
       <div class="advice">
         <header><h2>{heading}</h2>
@@ -90,7 +91,7 @@ export function DraftPage({ model, raw, acc, trial, openAccount }: { model: Mode
     </section>
     <Team side="them" s={s} slot={slot} act={act} acc={acc} openAccount={openAccount} />
     {!full && <section class="dock">
-      <BrawlerSearch entries={entries} auto={auto} placeholder={slot ? `${heading}: имя бойца` : 'Имя бойца'} onPick={put}
+      <BrawlerSearch entries={entries} all={all} auto={auto} placeholder={slot ? `${heading}: имя бойца` : 'Имя бойца'} onPick={put}
         onEmptyEnter={() => slot?.kind === 'ban' && act({ t: 'bansDone' })} onUndo={() => act({ t: 'undo' })} onDigit={(n) => list[n - 1] && put(list[n - 1].id)}
         mark={(id) => { if (!meP || slot?.kind !== 'us' || slot.i !== s.me) return null; const r = readiness(meP, id, trial); return r.playable ? null : r.missing[0]; }} />
       <label class="auto"><input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.currentTarget.checked); store.set('bs-auto', e.currentTarget.checked); }} />ставить сразу, если совпал один</label>
@@ -116,7 +117,7 @@ function Why({ r, model }: { r: Reason; model: Model }) {
   if (r.kind === 'safe') return <span class="why good">трудно законтрить</span>;
   const good = r.delta >= 0, who = r.who !== undefined ? ru(model.ids[r.who]) : '';
   const t = r.kind === 'map' ? `${pp(r.delta)} на карте` : r.kind === 'vs' ? `${pp(r.delta)} против: ${who}` : r.kind === 'with' ? `${pp(r.delta)} вместе: ${who}` : r.kind === 'risk' ? `боится: ${who}` : `${pp(r.delta)} прокачка`;
-  return <span class={'why ' + (good ? 'good' : 'bad')}>{t}{r.kind === 'map' && r.n !== undefined && r.n < 60 ? ' (мало боёв)' : ''}</span>;
+  return <span class={'why ' + (good ? 'good' : 'bad')}>{t}{r.kind === 'map' && r.n !== undefined && r.n < 60 ? ', боёв мало' : ''}</span>;
 }
 function PickRow({ a, k, model, s, map, prof, foe, onClick }: { a: Advice; k: number; model: Model; s: DraftState; map: GameMap; prof?: Profile | null; foe?: boolean; onClick: () => void }) {
   const id = model.ids[a.i], know = KNOW.get(id);
@@ -124,8 +125,8 @@ function PickRow({ a, k, model, s, map, prof, foe, onClick }: { a: Advice; k: nu
   top.sort((x, y) => (x.kind === 'map' ? -1 : y.kind === 'map' ? 1 : Math.abs(y.delta) - Math.abs(x.delta)));
   const b = k < 3 && !foe && know ? build({ map, mode: map.mode, self: know, foes: ids(s.them), allies: ids(s.us) }, catalogOf(model, id), prof?.brawlers.find((x) => x.id === 16_000_000 + id), title) : null;
   return <li><button class={'rec' + (k === 0 ? ' best' : '') + (foe ? ' foe' : '')} onClick={onClick}>
-    <i>{k + 1}</i><Face id={id} /><span class="body"><b>{ru(id)}</b><span class="whys">{top.slice(0, 4).map((r, j) => <Why key={j} r={r} model={model} />)}</span>
-      {b && <small class="mini">{b.gadget.name}, {b.star.name}</small>}</span><strong>{pct(foe ? 1 - a.win : a.win)}</strong></button></li>;
+    <i>{k + 1}</i><Face id={id} /><span class="body"><b>{ru(id)}</b><span class="whys">{top.slice(0, 3).map((r, j) => <Why key={j} r={r} model={model} />)}</span>
+      {b && <small class="mini">{b.gadget.name}, {b.star.name}</small>}</span><strong>{pct1(foe ? 1 - a.win : a.win)}</strong></button></li>;
 }
 function BanRow({ b, k, id, onClick }: { b: BanAdvice; k: number; id: number; onClick: () => void }) {
   return <li><button class={'rec' + (k === 0 ? ' best' : '')} onClick={onClick}><i>{k + 1}</i><Face id={id} /><span class="body"><b>{ru(id)}</b><span class="whys">
@@ -178,7 +179,7 @@ function MapPick({ model, s, act }: { model: Model; s: DraftState; act: ReturnTy
     <fieldset class="seg"><legend>Твой ранг</legend>{(Object.keys(LEAGUE) as League[]).map((v) => <label key={v} class={s.league === v ? 'on' : ''}><input type="radio" name="league" checked={s.league === v} onChange={() => act({ t: 'league', v })} />{LEAGUE[v]}</label>)}</fieldset>
   </div>
     {shown.length === 0 && <p class="wait">Такой карты в этом сезоне нет. Попробуй название режима.</p>}
-    {modes.map((mode) => { const list = shown.filter((m) => m.mode === mode); return list.length ? <section key={mode} class="modeset"><h2><span class={'mode m-' + mode} />{MODES_RU[mode]}</h2><div class="maps">{list.map((m) => <button key={m.id} class="mapcard" onClick={() => act({ t: 'map', id: m.id })} title={num(n(m)) + ' драфтов в данных'}><MapBoard map={m} us={[]} them={[]} /><b>{mapRu(m.name)}</b><small>{m.name}</small></button>)}</div></section> : null; })}
+    <div class="modes">{modes.map((mode) => { const list = shown.filter((m) => m.mode === mode); return list.length ? <section key={mode} class="modeset"><h2><span class={'mode m-' + mode} />{MODES_RU[mode]}</h2><div class="maps">{list.map((m) => <button key={m.id} class="mapcard" onClick={() => act({ t: 'map', id: m.id })} title={num(n(m)) + ' драфтов в данных'}><MapBoard map={m} us={[]} them={[]} /><b>{mapRu(m.name)}</b><small>{m.name}</small></button>)}</div></section> : null; })}</div>
   </main>;
 }
 export { en };

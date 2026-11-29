@@ -6,11 +6,17 @@ import { Face, Icon } from './parts.tsx';
 const EN = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.", RU = 'ёйцукенгшщзхъфывапролджэячсмитьбю';
 const flip = (s: string) => [...s].map((c) => { const i = EN.indexOf(c), j = RU.indexOf(c); return i >= 0 ? RU[i] : j >= 0 ? EN[j] : c; }).join('');
 
-interface Props { entries: Entry<number>[]; auto: boolean; placeholder: string; onPick: (id: number) => void; onEmptyEnter: () => void; onUndo: () => void; onDigit: (n: number) => void; mark?: (id: number) => string | null }
+interface Props { entries: Entry<number>[]; all: Entry<number>[]; auto: boolean; placeholder: string; onPick: (id: number) => void; onEmptyEnter: () => void; onUndo: () => void; onDigit: (n: number) => void; mark?: (id: number) => string | null }
 export function BrawlerSearch(p: Props) {
   const [q, setQ] = useState(''), [cur, setCur] = useState(0), ref = useRef<HTMLInputElement>(null);
   const tail = useRef({ rest: '', t: 0 });
-  const hits = useMemo(() => (norm(q) || q.trim() ? find(p.entries, q, 6) : []), [q, p.entries]);
+  const { hits, gone } = useMemo(() => {
+    if (!q.trim()) return { hits: [], gone: null };
+    const h = find(p.entries, q, 6), top = find(p.all, q, 1)[0];
+    // имя точно указывает на занятого бойца: похожих не подсовываем, чтобы не взять не того
+    const busy = top && top.score < 3 && !p.entries.some((e) => e.key === top.key) ? top.key : null;
+    return { hits: busy === null ? h : h.filter((x) => x.score < 3), gone: busy };
+  }, [q, p.entries, p.all]);
   useEffect(() => setCur(0), [q]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -18,6 +24,7 @@ export function BrawlerSearch(p: Props) {
       if (e.metaKey || e.ctrlKey || e.altKey || (a && a !== ref.current && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) return;
       if (a === ref.current) return;
       if (e.key === 'Backspace') { e.preventDefault(); p.onUndo(); }
+      else if (e.key === 'Enter' && a?.tagName !== 'BUTTON') { e.preventDefault(); p.onEmptyEnter(); }
       else if (/^[1-5]$/.test(e.key)) { e.preventDefault(); p.onDigit(+e.key); }
       else if (e.key.length === 1 && /[\p{L}\d]/u.test(e.key)) ref.current?.focus({ preventScroll: true });
     };
@@ -37,14 +44,14 @@ export function BrawlerSearch(p: Props) {
       if (k) { tail.current = { rest: t.rest.slice(k.length), t: Date.now() }; if (ref.current) ref.current.value = ''; setQ(''); return; }
     }
     tail.current.rest = '';
-    if (p.auto && v.trim().length >= 3) { const h = find(p.entries, v, 3); if (h.length === 1 && h[0].score < 3) { if (ref.current) ref.current.value = ''; return pick(h[0].key, v); } }
+    if (p.auto && v.trim().length >= 3) { const h = find(p.entries, v, 3), g = find(p.all, v, 1)[0]; if (h.length === 1 && h[0].score < 3 && g?.key === h[0].key) { if (ref.current) ref.current.value = ''; return pick(h[0].key, v); } }
     setQ(v);
   };
   return <div class="search">
     {hits.length > 0 && <ul class="hits" role="listbox" aria-label="Найденные бойцы">{hits.map((h, i) =>
       <li key={h.key} role="option" aria-selected={i === cur}><button class={i === cur ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(h.key)}>
         <Face id={h.key} /><span><b>{ru(h.key)}</b><small>{en(h.key)}</small></span>{p.mark?.(h.key) && <em>{p.mark(h.key)}</em>}</button></li>)}</ul>}
-    {q.trim() && !hits.length && <p class="nohit">Нет такого бойца среди свободных. Возможно, он уже занят или забанен.</p>}
+    {q.trim() && !hits.length && <p class="nohit">{gone !== null ? `${ru(gone)}: уже взят или забанен` : 'Такого бойца нет. Проверь имя.'}</p>}
     <label class="field"><Icon d="M10 3a7 7 0 1 0 4.3 12.5l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" />
       <input ref={ref} value={q} placeholder={p.placeholder} aria-label={p.placeholder} autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck={false} enterkeyhint="done"
         onInput={(e) => input(e.currentTarget.value)}

@@ -25,6 +25,7 @@ export async function loadModel(): Promise<Model> {
 }
 export const catalogOf = (m: Model, id: number): CatalogItem | undefined => m.catalog?.find((c) => c.id === 16_000_000 + id);
 export const pct = (x: number) => Math.round(x * 100) + '%';
+export const pct1 = (x: number) => (x * 100).toFixed(1).replace('.', ',') + '%';
 /** Логит рядом с 50% в процентные пункты. */
 export const pp = (z: number) => { const v = (1 / (1 + Math.exp(-z)) - 0.5) * 100; return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ','); };
 export const num = (n: number) => n.toLocaleString('ru-RU');
