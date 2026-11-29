@@ -2,20 +2,17 @@
 import { marginal, sig, value, type MapView } from './model.ts';
 
 export type Side = 'us' | 'them';
-/** snake — с Mythic: пик по очереди 1-2-2-1. blind — ниже: пики врага не видны. */
-export type Format = 'snake' | 'blind';
 export interface Draft {
-  first: Side; format: Format;
+  first: Side;
   us: number[]; them: number[]; bans: number[];
   /** Кого нельзя брать на текущем нашем слоте (аккаунт), и поправки к силе в логитах. */
   allowed?: (i: number) => boolean; bonus?: (i: number) => number;
 }
 export const ORDER = (first: Side): Side[] => { const s: Side = first === 'us' ? 'them' : 'us'; return [first, s, s, first, first, s]; };
 /** Чей пик следующий; null — состав полон. */
-export function turn(d: Pick<Draft, 'first' | 'format' | 'us' | 'them'>): Side | null {
+export function turn(d: Pick<Draft, 'first' | 'us' | 'them'>): Side | null {
   const { us, them } = d;
   if (us.length === 3 && them.length === 3) return null;
-  if (d.format === 'blind') return us.length < 3 ? 'us' : 'them';
   // слот мог быть заполнен не по порядку — берём первый шаг очереди, которого ещё не хватает
   let u = 0, t = 0;
   for (const s of ORDER(d.first)) { if (s === 'us') { if (++u > us.length) return 'us'; } else if (++t > them.length) return 'them'; }
@@ -25,16 +22,23 @@ export function turn(d: Pick<Draft, 'first' | 'format' | 'us' | 'them'>): Side |
 const WIDTH = [8, 5, 4, 3, 2, 2];
 const TEMP = 0.11;
 
+const popCache = new WeakMap<MapView, Float32Array>();
+/** Надбавка за популярность: люди берут то, что умеют. Считается один раз на карту. */
+function popTerm(v: MapView): Float32Array {
+  let t = popCache.get(v); if (!t) popCache.set(v, (t = Float32Array.from(v.pop, (p) => 0.05 * Math.log(p * v.n))));
+  return t;
+}
 /** Ожидаемая ценность позиции для нас при разумной игре обеих сторон. */
-function expect(v: MapView, d: Pick<Draft, 'first' | 'format'>, us: number[], them: number[], used: Uint8Array, depth: number): number {
+function expect(v: MapView, d: Pick<Draft, 'first'>, us: number[], them: number[], used: Uint8Array, depth: number): number {
   const t = turn({ ...d, us, them });
   if (!t || depth >= WIDTH.length) return value(v, us, them);
-  const own = t === 'us' ? us : them, foe = t === 'us' ? them : us, w = WIDTH[depth];
+  const own = t === 'us' ? us : them, foe = t === 'us' ? them : us, w = WIDTH[depth], pt = popTerm(v), n = v.n;
   const top: number[] = [], sc: number[] = [];
   for (let c = 0; c < v.n; c++) {
     if (used[c]) continue;
-    // популярность важна: люди берут то, что умеют
-    const s = marginal(v, c, own, foe) + 0.05 * Math.log(v.pop[c] * v.n);
+    let s = v.str[c] + pt[c];
+    for (let k = 0; k < own.length; k++) s += v.syn[c * n + own[k]];
+    for (let k = 0; k < foe.length; k++) s += v.mat[c * n + foe[k]];
     if (top.length < w || s > sc[sc.length - 1]) {
       let k = sc.length; while (k > 0 && sc[k - 1] < s) k--;
       sc.splice(k, 0, s); top.splice(k, 0, c);
@@ -53,7 +57,7 @@ function expect(v: MapView, d: Pick<Draft, 'first' | 'format'>, us: number[], th
 }
 const usedOf = (v: MapView, d: Draft) => { const u = new Uint8Array(v.n); for (const i of [...d.us, ...d.them, ...d.bans]) u[i] = 1; return u; };
 
-export const outlook = (v: MapView, d: Draft) => (d.format === 'blind' ? value(v, d.us, d.them) : expect(v, d, d.us, d.them, usedOf(v, d), 0));
+export const outlook = (v: MapView, d: Draft) => expect(v, d, d.us, d.them, usedOf(v, d), 0);
 
 /** Осторожность к редким бойцам: их берут в основном те, кто ими живёт, поэтому винрейт завышен. */
 export const caution = (n: number) => -0.08 / (1 + n / 30);
@@ -71,7 +75,7 @@ export function suggest(v: MapView, d: Draft, pool = 36): Advice[] {
   const out = cand.slice(0, pool).map(([c]) => {
     const us = [...d.us, c];
     used[c] = 1;
-    const z = (d.format === 'blind' ? value(v, us, d.them) : expect(v, d, us, d.them, used, 0)) + bonus(c);
+    const z = expect(v, d, us, d.them, used, 0) + bonus(c);
     used[c] = 0;
     return { i: c, z, win: sig(z), now: value(v, us, d.them) - base, reasons: [] as Reason[] };
   });
@@ -94,7 +98,7 @@ export function reasons(v: MapView, d: Draft, c: number, future: number): Reason
   for (const i of d.us) r.push({ kind: 'with', who: i, delta: v.syn[c * v.n + i] });
   const b = d.bonus?.(c) ?? 0;
   if (Math.abs(b) >= 0.01) r.push({ kind: 'acc', delta: b });
-  if (d.format === 'snake' && d.them.length < 3) {
+  if (d.them.length < 3) {
     // самый опасный из вероятных ответов
     let worst = -1, ws = 0;
     const used = usedOf(v, d);
@@ -119,7 +123,7 @@ export function suggestBans(v: MapView, d: Draft): BanAdvice[] {
     // при первом пике самый сильный достанется нам, поэтому бан сверхсильного менее нужен
     const canTake = !d.allowed || d.allowed(c);
     const rank = s.filter((x) => x > v.str[c]).length;
-    const us = d.format === 'snake' && d.first === 'us' && canTake && rank < 2 ? 0.45 : d.format === 'snake' && d.first === 'them' ? 0 : 0.15;
+    const us = d.first === 'us' && canTake && rank < 2 ? 0.45 : d.first === 'them' ? 0 : 0.15;
     const likely = Math.min(1, 0.35 + 8 * v.pop[c]);
     const threat = (gain - 0.5 * ans) * likely;
     return { i: c, score: threat * (1 - us), threat: gain, hard: ans < 0.04, banRate: v.ban[c] / totalBan };

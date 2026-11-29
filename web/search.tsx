@@ -6,7 +6,7 @@ import { Face, Icon } from './parts.tsx';
 const EN = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.", RU = 'ёйцукенгшщзхъфывапролджэячсмитьбю';
 const flip = (s: string) => [...s].map((c) => { const i = EN.indexOf(c), j = RU.indexOf(c); return i >= 0 ? RU[i] : j >= 0 ? EN[j] : c; }).join('');
 
-interface Props { entries: Entry<number>[]; all: Entry<number>[]; auto: boolean; placeholder: string; onPick: (id: number) => void; onEmptyEnter: () => void; onUndo: () => void; onDigit: (n: number) => void; mark?: (id: number) => string | null }
+interface Props { entries: Entry<number>[]; all: Entry<number>[]; auto: boolean; placeholder: string; onPick: (id: number) => void; onEmptyEnter: () => void; onUndo: () => void; onDigit: (n: number) => void; mark?: (id: number) => string | null; onQuery?: (q: string) => void }
 export function BrawlerSearch(p: Props) {
   const [q, setQ] = useState(''), [cur, setCur] = useState(0), ref = useRef<HTMLInputElement>(null);
   const tail = useRef({ rest: '', t: 0 });
@@ -17,7 +17,7 @@ export function BrawlerSearch(p: Props) {
     const busy = top && top.score < 3 && !p.entries.some((e) => e.key === top.key) ? top.key : null;
     return { hits: busy === null ? h : h.filter((x) => x.score < 3), gone: busy };
   }, [q, p.entries, p.all]);
-  useEffect(() => setCur(0), [q]);
+  useEffect(() => { setCur(0); p.onQuery?.(q); }, [q]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const a = document.activeElement as HTMLElement | null;

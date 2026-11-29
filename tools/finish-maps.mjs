@@ -23,12 +23,9 @@ for (const [id, rows] of Object.entries(grids)) {
   for (let r = 0; r < 33; r++) for (let c = 0; c < 21; c++) if (g[r][c] === 'f') g[r][c] = BLOCK_F.has(id) && !(c >= 8 && c <= 12 && (r === 0 || r === 32)) ? '#' : '.';
   const spawnRow = (r, c0, c1) => { for (let c = c0; c <= c1; c++) set(c, r, '.'); };
   if (mode === 'brawlBall') {
-    // ворота: верхние и нижние ряды в центре
-    for (const r of [0, 1, 2, 3, 29, 30, 31, 32]) for (let c = 7; c <= 13; c++) if (g[r][c] === '#' || g[r][c] === 'f') set(c, r, '.');
     for (let c = 7; c <= 13; c++) for (const r of [0, 1, 31, 32]) set(c, r, 'g');
+    for (let c = 7; c <= 13; c++) for (const r of [2, 3, 4, 28, 29, 30]) if (g[r][c] === '#' && c > 8 && c < 12) set(c, r, '.');
     set(10, 16, '.');
-    for (const r of [4, 28]) for (let c = 7; c <= 13; c++) set(c, r, c <= 8 || c >= 12 ? '#' : '.');
-    for (let r = 5; r < 28; r++) if ([8, 10, 12].every((c) => g[r][c] === '#') && g[r][9] !== '#' && g[r][11] !== '#') for (const c of [8, 10, 12]) set(c, r, '.');
   } else if (id === '15000293') { spawnRow(1, 1, 5); spawnRow(31, 15, 19); }
   else { spawnRow(0, 8, 12); spawnRow(32, 8, 12); }
   if (mode === 'gemGrab') for (let r = 15; r <= 17; r++) for (let c = 9; c <= 11; c++) set(c, r, '.');
@@ -39,25 +36,25 @@ for (const [id, rows] of Object.entries(grids)) {
   let dp = 0, dm = 0;
   for (let r = 0; r < 33; r++) for (let c = 0; c < 21; c++) { if (g[r][c] !== pt(r, c)) dp++; if (g[r][c] !== mi(r, c)) dm++; }
   // расхождения чиним по симметрии: вода > куст > стена > пол; у ворот — пол
-  const other = dp <= dm ? pt : mi, rankOf = { w: 4, b: 3, '#': 2, g: 5, '.': 1 };
+  const other = dp <= dm ? pt : mi, rankOf = { w: 4, b: 3, '#': 2, g: 5, x: 6, '.': 1 };
   const fixed = g.map((row, r) => row.map((v, c) => {
     const o = other(r, c);
     if (v === o) return v;
-    if (mode === 'brawlBall' && (r <= 3 || r >= 29)) return v === 'g' || o === 'g' ? 'g' : '.';
+    if (v === 'x' || o === 'x') return 'x';
     return rankOf[v] >= rankOf[o] ? v : o;
   }));
   g = fixed;
   // признаки
-  const flat = g.flat(), n = flat.length;
+  const flat = g.flat().filter((x) => x !== 'x'), n = flat.length;
   const share = (t) => flat.filter((x) => x === t).length / n;
   // длина свободной линии огня (стены мешают, вода и кусты нет): среднее по 4 направлениям
   let sum = 0, cnt = 0, cover = 0, open = 0;
   for (let r = 0; r < 33; r++) for (let c = 0; c < 21; c++) {
-    if (g[r][c] === '#' || g[r][c] === 'w') continue;
+    if (/[#wx]/.test(g[r][c])) continue;
     open++;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       let k = 0, x = c + dx, y = r + dy;
-      while (k < 12 && g[y]?.[x] !== undefined && g[y][x] !== '#') { k++; x += dx; y += dy; }
+      while (k < 12 && g[y]?.[x] !== undefined && g[y][x] !== '#' && g[y][x] !== 'x') { k++; x += dx; y += dy; }
       sum += k; cnt++;
     }
     let nb = 0;

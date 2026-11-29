@@ -15,7 +15,7 @@ function view(f?: (v: MapView) => void): MapView {
   for (let i = 0; i < N; i++) { v.str[i] = r() * 0.4; for (let j = i + 1; j < N; j++) { const t = r() * 0.16; v.mat[i * N + j] = t; v.mat[j * N + i] = -t; const q = r() * 0.06; v.syn[i * N + j] = v.syn[j * N + i] = q; } }
   f?.(v); return v;
 }
-const D = (o: Partial<Draft> = {}): Draft => ({ first: 'us', format: 'snake', us: [], them: [], bans: [], ...o });
+const D = (o: Partial<Draft> = {}): Draft => ({ first: 'us', us: [], them: [], bans: [], ...o });
 const set = (v: MapView, i: number, j: number, x: number) => { v.mat[i * N + j] = x; v.mat[j * N + i] = -x; };
 
 describe('очередь пиков', () => {
@@ -83,7 +83,7 @@ describe('база знаний и сборки', () => {
   it('109 бойцов, у каждого 2 пассивки и 2 гаджета с текстом', () => { expect(K.size).toBe(109); for (const k of K.values()) { expect(k.sp).toHaveLength(2); expect(k.g).toHaveLength(2); expect(NAMES[k.id]).toBeTruthy(); } });
   it('24 карты, сетка 21×33, по 4 на режим, у каждой есть русское имя', () => {
     expect(maps).toHaveLength(24);
-    for (const m of maps) { expect(m.grid).toHaveLength(33); for (const r of m.grid) expect(r).toMatch(/^[.#bwg]{21}$/); expect(MAPS_RU[m.name]).toBeTruthy(); }
+    for (const m of maps) { expect(m.grid).toHaveLength(33); for (const r of m.grid) expect(r).toMatch(/^[.#bwgx]{21}$/); expect(MAPS_RU[m.name]).toBeTruthy(); }
     for (const mode of ['gemGrab', 'brawlBall', 'heist', 'bounty', 'knockout', 'hotZone']) expect(maps.filter((m) => m.mode === mode)).toHaveLength(4);
   });
   const b = (id: number, map: string, foes: number[], allies: number[] = []) => build({ map: M(map), mode: M(map).mode, self: K.get(id)!, foes: foes.map((i) => K.get(i)!), allies: allies.map((i) => K.get(i)!) }, undefined);

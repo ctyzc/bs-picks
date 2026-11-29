@@ -10,11 +10,11 @@
 
 ## Что обновлять руками
 - Вышел баланс: добавить дату в `knowledge/patches.json` и проверить изменённых бойцов в `knowledge/brawlers.txt`.
-- Новая карта: `tools/extract-maps.mjs`, затем `tools/finish-maps.mjs`, и имя в `knowledge/names.ts`.
+- Новая карта: картинка в пустынной теме в `web/public/maps/<id>.png`, затем `tools/extract-maps.mjs web/public/maps`, `tools/finish-maps.mjs` и имя в `knowledge/names.ts`.
 - Новый боец: строка в `knowledge/brawlers.txt` и имя в `knowledge/names.ts`.
 
 ## Команды
 - `npm test`, `npm run check`: проверки.
 - `npx vite`: сайт локально. `node tools/dev-api.ts`: профиль локально.
 
-Механика бойцов и русские названия карт: вики Brawl Stars (CC BY-SA). Портреты: BrawlAPI. Материал неофициальный и не одобрен Supercell.
+Механика бойцов и русские названия карт: вики Brawl Stars (CC BY-SA). Портреты и картинки карт: Brawlify CDN (MIT). Материал неофициальный и не одобрен Supercell.

@@ -28,7 +28,7 @@ function App() {
   if (!model) return <div class="splash"><p>Загружаю данные боёв…</p></div>;
   return <><nav aria-label="Разделы">{TABS.map(([k, n]) => <button key={k} class={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); scrollTo(0, 0); }}>{n}{k === 'account' && API && acc.mine ? <i aria-label="подключён" /> : null}</button>)}</nav>
     {stale && <p class="stale" role="status">Данные старые: от {new Date(model.built).toLocaleDateString('ru-RU')}. Советы могут отставать от меты.</p>}
-    {tab === 'draft' ? <DraftPage model={model} raw={raw} acc={acc} trial={trial} openAccount={() => API && setTab('account')} /> : tab === 'meta' ? <MetaPage model={model} /> : tab === 'brawlers' ? <BrawlersPage model={model} /> : tab === 'account' ? <AccountPage model={model} acc={acc} setAcc={setAcc} trial={trial} setTrial={setTrial} /> : <AboutPage model={model} />}</>;
+    {tab === 'draft' ? <DraftPage model={model} raw={raw} acc={acc} trial={trial} openAccount={API ? () => setTab('account') : null} /> : tab === 'meta' ? <MetaPage model={model} /> : tab === 'brawlers' ? <BrawlersPage model={model} /> : tab === 'account' ? <AccountPage model={model} acc={acc} setAcc={setAcc} trial={trial} setTrial={setTrial} /> : <AboutPage model={model} />}</>;
 }
 render(<App />, document.getElementById('app')!);
 if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('./sw.js');
