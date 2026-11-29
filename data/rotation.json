@@ -33,14 +33,14 @@
     }
   },
   {
-    "startTime": "20261128T180000.000Z",
-    "endTime": "20261129T180000.000Z",
+    "startTime": "20261129T180000.000Z",
+    "endTime": "20261130T180000.000Z",
     "slotId": 4,
     "event": {
-      "id": 15001273,
-      "mode": "heist",
-      "modeId": 2,
-      "map": "Jedna"
+      "id": 15001023,
+      "mode": "hotZone",
+      "modeId": 17,
+      "map": "In the Liminal"
     }
   },
   {
@@ -94,14 +94,14 @@
     }
   },
   {
-    "startTime": "20261128T160000.000Z",
-    "endTime": "20261129T160000.000Z",
+    "startTime": "20261129T160000.000Z",
+    "endTime": "20261130T160000.000Z",
     "slotId": 15,
     "event": {
-      "id": 15001097,
-      "mode": "tagTeam",
-      "modeId": 24,
-      "map": "The Great Mighty Lou"
+      "id": 15001287,
+      "mode": "bounty",
+      "modeId": 3,
+      "map": "Supercut"
     }
   },
   {
@@ -127,25 +127,25 @@
     }
   },
   {
-    "startTime": "20261128T140000.000Z",
-    "endTime": "20261129T140000.000Z",
+    "startTime": "20261129T140000.000Z",
+    "endTime": "20261130T140000.000Z",
     "slotId": 41,
     "event": {
-      "id": 15001064,
+      "id": 15001065,
       "mode": "brawlArena",
       "modeId": 48,
-      "map": "Knockout Grounds"
+      "map": "The Smackdome"
     }
   },
   {
-    "startTime": "20261128T120000.000Z",
-    "endTime": "20261129T120000.000Z",
+    "startTime": "20261129T120000.000Z",
+    "endTime": "20261130T120000.000Z",
     "slotId": 43,
     "event": {
-      "id": 15001043,
-      "mode": "brawlBall5V5",
-      "modeId": 32,
-      "map": "Insane Streamer"
+      "id": 15001050,
+      "mode": "deathmatch5v5",
+      "modeId": 31,
+      "map": "Island Of Finality"
     }
   },
   {
@@ -160,14 +160,14 @@
     }
   },
   {
-    "startTime": "20261129T100000.000Z",
-    "endTime": "20261129T120000.000Z",
+    "startTime": "20261129T180000.000Z",
+    "endTime": "20261129T200000.000Z",
     "slotId": 55,
     "event": {
-      "id": 15001122,
-      "mode": "soloShowdown",
-      "modeId": 6,
-      "map": "Makeshift Scaffolding"
+      "id": 15000581,
+      "mode": "knockout",
+      "modeId": 20,
+      "map": "Healthy Middle Ground"
     }
   }
 ]
