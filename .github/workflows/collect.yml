@@ -16,7 +16,8 @@ concurrency:
   group: collect
   cancel-in-progress: false
 env:
-  MAX_AGE_MIN: 110
+  # меньше 110 минут будильника: возраст считается от конца сбора, а он сам идёт около 22 минут
+  MAX_AGE_MIN: 75
 jobs:
   check:
     runs-on: ubuntu-latest
