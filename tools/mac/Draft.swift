@@ -19,6 +19,14 @@ func local(_ port: UInt16) throws -> NWListener {
   let p = NWParameters.tcp; p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!); p.allowLocalEndpointReuse = true
   return try NWListener(using: p)
 }
+/// Сигнал «твой ход»: Firefox не даёт сайту звучать без нажатия. Чаще раза в секунду не звучит.
+var chimed = Date.distantPast, chimes = 0
+func chime(_ pick: Bool) {
+  guard Date().timeIntervalSince(chimed) > 1, let s = NSSound(named: pick ? "Glass" : "Tink") else { return }
+  chimed = Date(); s.stop(); if env["DRAFT_LOG"] != nil { s.volume = 0 }; let ok = s.play()
+  // переменная DRAFT_LOG только для проверки
+  chimes += 1; if let f = env["DRAFT_LOG"] { try? "\(chimes) \(pick ? "pick" : "ban") \(ok)".write(toFile: f, atomically: true, encoding: .utf8) }
+}
 /// Последний кадр и те, кто его ждёт. Всё на главной очереди.
 final class Frames {
   var jpeg = Data(), seq = 0, source: ObjectIdentifier?, onStart: (() -> Void)?, onStop: (() -> Void)?
@@ -78,7 +86,8 @@ final class Client {
     guard first.count == 3, let o = h["origin"], origins.contains(o), h["host"] == "127.0.0.1:\(servePort)" else { return send(403, [], nil, close: true) }
     let cors = ["Access-Control-Allow-Origin: \(o)", "Vary: Origin", "Access-Control-Expose-Headers: X-Seq", "Access-Control-Allow-Local-Network: true", "Access-Control-Allow-Private-Network: true"]
     if first[0] == "OPTIONS" { return send(204, cors + ["Access-Control-Allow-Methods: GET", "Access-Control-Max-Age: 600"], nil) }
-    let p = first[1].split(separator: "?", maxSplits: 1); guard first[0] == "GET", p.first == "/frame" else { return send(404, cors, nil, close: true) }
+    let p = first[1].split(separator: "?", maxSplits: 1); guard first[0] == "GET", p.first == "/frame" || p.first == "/ping" else { return send(404, cors, nil, close: true) }
+    if p.first == "/ping" { chime(p.count > 1 && p[1] == "k=pick"); return send(204, cors, nil) }
     let after = p.count > 1 && p[1].hasPrefix("after=") ? Int(p[1].dropFirst(6)) ?? -1 : -1
     f.ask(after: after) { d, s in d == nil ? self.send(204, cors, nil) : self.send(200, cors + ["Content-Type: image/jpeg", "X-Seq: \(s)"], d) }
   }

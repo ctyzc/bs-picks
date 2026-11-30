@@ -8,6 +8,8 @@ if (typeof location !== 'undefined' && location.hash === '#draft') {
   try { sessionStorage.setItem(KEY, '1'); } catch { /* просто не запомним */ }
 }
 export const APP = 'http://127.0.0.1:47821/frame';
+/** Просьба «Драфту» подать сигнал. */
+export const PING = 'http://127.0.0.1:47821/ping';
 /** ask — браузер, похоже, спрашивает разрешение; app — «Драфт» не отвечает; ipad — нет картинки. */
 export type Link = 'ask' | 'app' | 'ipad' | 'ok';
 /** Забирает кадры у «Драфта», пока не остановят. Обрывы переживает сам. */

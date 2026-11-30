@@ -16,6 +16,7 @@ import { startGlow } from './glow.ts';
 import { API } from './config.ts';
 import { store } from './state.ts';
 import { useStats } from './history.ts';
+import { useWatch } from './capture.ts';
 
 type Tab = 'draft' | 'meta' | 'brawlers' | 'account';
 const tabs = (): [Tab, string][] => [['draft', L('Драфт', 'Draft')], ['meta', L('Мета', 'Meta')], ['brawlers', L('Бойцы', 'Brawlers')], ['account', L('Аккаунт', 'Account')]];
@@ -31,6 +32,9 @@ function App() {
   const [trial, setTrial] = useState<Set<number>>(new Set());
   const [meta, setMeta] = useState<MetaPlace>({ mi: null, y: 0 }), [brawler, setBrawler] = useState<BrawlerPlace>({ id: null, mi: null, from: false });
   const st = useStats(model, acc.mine?.tag ?? null);
+  // на экране начался новый драфт: показываем его, с какой бы страницы ни смотрели
+  const { seen } = useWatch(), epoch = seen?.epoch ?? 0;
+  useEffect(() => { if (epoch) { setTab('draft'); scrollTo(0, 0); } }, [epoch]);
   const load = () => { setErr(false); loadModel().then((m) => { setModel(m); setTrial(new Set(store.get<number[]>('bs-trial', m.trial))); }).catch(() => setErr(true)); };
   useEffect(load, []);
   const setAcc = (a: Accounts) => { setAccState(a); store.set('bs-acc', a); };

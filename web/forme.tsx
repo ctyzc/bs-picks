@@ -1,6 +1,7 @@
 // Личное на карте: три пика и три бана. И личная статистика в аккаунте.
 import { ENOUGH, type Cell, type forMap } from '../engine/personal.ts';
-import { score, type Result } from '../engine/personal.ts';
+import { matchOf, score, type Result } from '../engine/personal.ts';
+import type { Model } from '../engine/model.ts';
 import { DUEL, duelZ } from '../engine/duel.ts';
 import { SKILL, type Skill } from '../engine/skill.ts';
 import { L } from '../engine/i18n.ts';
@@ -54,9 +55,15 @@ function Scores({ s }: { s: ReturnType<typeof score> }) {
   return <section class="scores"><h3>{L('С советами и без', 'With advice and without')}</h3><ul>{line(L('взял бойца из первых пяти советов', 'picked from the top five tips'), s.yes, true)}{line(L('выбрал сам, без совета', 'picked your own'), s.no, true)}{line(L('матчи без сайта', 'matches without the site'), s.off, false)}</ul>{any < 20 && <p class="note">{L('Пока мало матчей, чтобы делать выводы.', 'Too few matches to conclude anything yet.')}</p>}</section>;
 }
 export type { Result };
+/** Вывод одной строкой: чего ждала модель и что с бойцом у игрока теперь. Причину исхода по одному матчу не называем. */
+function After({ st, r, model }: { st: Stats; r: Result; model?: Model }) {
+  if (!model || !st.hist) return <small>{L(`Прогноз был ${pct(r.win)}.`, `The forecast was ${pct(r.win)}.`)}</small>;
+  const b = matchOf(r, st.battles), k = b ? st.hist.skill.get(r.me) : undefined, f = b ? r.them.map((id) => [id, st.hist!.duel.seen.get(`${r.me}:${id}`)] as const).filter(([, c]) => c && c.n >= DUEL.show).sort((x, y) => y[1]!.n - x[1]!.n)[0] : undefined;
+  return <small>{L(`Прогноз был ${pct(r.win)}.`, `The forecast was ${pct(r.win)}.`)}{b?.perf && ' ' + L(`Убийств ${b.perf[0]}, смертей ${b.perf[1]}, урон ${num(b.perf[2])}.`, `${b.perf[0]} kills, ${b.perf[1]} deaths, ${num(b.perf[2])} damage.`)}{k && k.n > 0 && ' ' + L(`${nm(r.me)}: побед ${k.wins} из ${k.n}.`, `${nm(r.me)}: ${k.wins} of ${k.n} won.`)}{f && ' ' + L(`Против бойца ${nm(f[0])}: ${f[1]!.wins} из ${f[1]!.n}.`, `Against ${nm(f[0])}: ${f[1]!.wins} of ${f[1]!.n}.`)}</small>;
+}
 /** После драфта: чем закончился матч. */
-export function Outcome({ st, k }: { st: Stats; k: string }) {
+export function Outcome({ st, k, model }: { st: Stats; k: string; model?: Model }) {
   const r = st.results.find((x) => x.k === k); if (!r) return null;
   const mark = (won: boolean | null) => st.setResults((l) => l.map((x) => (x.k === k ? { ...x, won, by: won === null ? undefined : ('me' as const) } : x)));
-  return <section class="outcome" aria-live="polite">{r.won === null ? <><span>{L('Как закончился матч?', 'How did the match end?')}</span><button class="act win" onClick={() => mark(true)}>{L('Победа', 'Win')}</button><button class="act ghost lose" onClick={() => mark(false)}>{L('Поражение', 'Loss')}</button>{st.on && <small>{L('Или отметится сам, когда бой появится в логе.', 'Or it is marked by itself once the battle shows in your log.')}</small>}</> : <><b class={r.won ? 'good' : 'bad'}>{r.won ? L('Победа', 'Win') : L('Поражение', 'Loss')}</b><span>{r.by === 'log' ? L('бой нашёлся в логе', 'found in your battle log') : L('отмечено', 'marked')}</span><button class="act ghost" onClick={() => mark(null)}>{L('Изменить', 'Change')}</button></>}</section>;
+  return <section class="outcome" aria-live="polite">{r.won === null ? <><span>{L('Как закончился матч?', 'How did the match end?')}</span><button class="act win" onClick={() => mark(true)}>{L('Победа', 'Win')}</button><button class="act ghost lose" onClick={() => mark(false)}>{L('Поражение', 'Loss')}</button>{st.on && <small>{L('Или отметится сам, когда бой появится в логе.', 'Or it is marked by itself once the battle shows in your log.')}</small>}</> : <><b class={r.won ? 'good' : 'bad'}>{r.won ? L('Победа', 'Win') : L('Поражение', 'Loss')}</b><span>{r.by === 'log' ? L('бой нашёлся в логе', 'found in your battle log') : L('отмечено', 'marked')}</span><After st={st} r={r} model={model} /><button class="act ghost" onClick={() => mark(null)}>{L('Изменить', 'Change')}</button></>}</section>;
 }
