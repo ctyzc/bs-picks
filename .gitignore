@@ -7,3 +7,5 @@ dist/
 .dev.vars
 web/public/model.json
 web/.env*.local
+.data.tmp/
+.data.bad/

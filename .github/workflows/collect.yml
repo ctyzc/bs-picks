@@ -36,9 +36,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
-      - name: Не дать GitHub выключить расписание
-        if: github.event_name == 'schedule'
-        run: gh workflow enable collect.yml -R "$GITHUB_REPOSITORY" || true
+      - name: Будильник и копия на месте
+        run: |
+          gh workflow enable collect.yml -R "$GITHUB_REPOSITORY" || true
+          alive=$(for st in waiting pending queued in_progress requested; do gh run list -R "$GITHUB_REPOSITORY" -w alarm.yml -s "$st" -L 1 --json databaseId --jq '.[].databaseId' || true; done | wc -l)
+          if [ "$alive" = 0 ]; then echo "будильник не заведён, завожу"; gh workflow run alarm.yml -R "$GITHUB_REPOSITORY" --ref main || true; fi
+          last=$(gh release view data-backup -R "$GITHUB_REPOSITORY" --json assets --jq '[.assets[]|select(.name|startswith("data-2"))|.createdAt]|max // empty' 2>/dev/null || true)
+          age=99999; if [ -n "$last" ] && t=$(date -u -d "$last" +%s); then age=$(( ( $(date -u +%s) - t ) / 3600 )); fi
+          if [ "$age" -ge 22 ]; then echo "копии $age ч, делаю новую"; gh workflow run backup.yml -R "$GITHUB_REPOSITORY" --ref main || true; fi
         env:
           GH_TOKEN: ${{ github.token }}
   collect:

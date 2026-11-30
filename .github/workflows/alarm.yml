@@ -1,0 +1,22 @@
+name: Будильник
+# Обычное расписание GitHub пропускает большую часть слотов. Здесь таймер окружения collect-timer:
+# запуск ждёт, не занимая машину, потом запускает сбор и следующий такой же запуск.
+on:
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency:
+  group: alarm
+  cancel-in-progress: false
+jobs:
+  ring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: collect-timer
+    steps:
+      - name: Запустить сбор и завести следующий
+        run: |
+          gh workflow run collect.yml -R "$GITHUB_REPOSITORY" --ref main -f force=false || echo "::warning::сбор не запустился"
+          gh workflow run alarm.yml -R "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

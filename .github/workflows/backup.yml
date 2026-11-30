@@ -1,0 +1,34 @@
+name: Копия данных
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Собрать и проверить архив
+        run: |
+          git fetch -q --depth 1 origin data
+          mkdir -p .data && git archive FETCH_HEAD | tar x -C .data
+          bash tools/check-data.sh .data
+          f="data-$(date -u +%F).tar.gz"; tar czf "$f" -C .data .
+          # проверяем именно то, что будет лежать в копии
+          mkdir /tmp/again && tar xzf "$f" -C /tmp/again && bash tools/check-data.sh /tmp/again
+          DATA_DIR=/tmp/again node model/train.ts | tail -1
+          echo "FILE=$f" >> "$GITHUB_ENV"
+      - name: Положить в Releases, оставить семь последних
+        run: |
+          gh release view data-backup >/dev/null 2>&1 || gh release create data-backup --prerelease --latest=false --title "Копии данных" --notes "Архивы ветки data. Восстановление: tools/restore.sh"
+          gh release upload data-backup "$FILE" --clobber
+          gh release view data-backup --json assets --jq '[.assets[].name|select(startswith("data-2"))]|sort|reverse|.[7:][]' | while read -r old; do gh release delete-asset data-backup "$old" --yes; done
+          gh release view data-backup --json assets --jq '.assets[]|"\(.name) \(.size)"' | tee -a "$GITHUB_STEP_SUMMARY"
