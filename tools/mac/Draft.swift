@@ -15,9 +15,6 @@ let origins: Set<String> = ["https://ctyzc.github.io", "http://localhost:5199"]
 // стандартное окно UxPlay заменено цепочкой: 10 кадров в секунду шириной 1500, JPEG, в это приложение
 let sink = "identity ! videorate drop-only=true max-rate=10 ! videoscale ! video/x-raw,width=1500,pixel-aspect-ratio=1/1 ! videoconvert ! jpegenc quality=90 ! multipartmux boundary=f ! tcpclientsink host=127.0.0.1 port=\(ingestPort)"
 
-// звук: обычный вывод после одной заминки Wi-Fi навсегда отставал ещё на 0,2–0,3 с. Лишнее выбрасываем, буфер короткий
-let sound = "queue leaky=downstream max-size-buffers=2 max-size-time=0 max-size-bytes=0 ! osxaudiosink buffer-time=40000 latency-time=10000"
-
 func local(_ port: UInt16) throws -> NWListener {
   let p = NWParameters.tcp; p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!); p.allowLocalEndpointReuse = true
   return try NWListener(using: p)
@@ -133,7 +130,7 @@ final class App: NSObject, NSApplicationDelegate {
   }
   @objc func show() { panel.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
   func launch() {
-    let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/zsh"); p.arguments = [script, "-vs", sink, "-as", sound]
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/zsh"); p.arguments = [script, "-vs", sink]
     // журнал каждый раз с начала, чтобы не рос
     let log = base.appendingPathComponent("uxplay.log"); FileManager.default.createFile(atPath: log.path, contents: nil)
     if let h = try? FileHandle(forWritingTo: log) { p.standardOutput = h; p.standardError = h }
