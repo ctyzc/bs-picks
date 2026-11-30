@@ -52,8 +52,8 @@ export function forMap(m: Model, mi: number, o: { ready?: (id: number) => { play
   const v = viewFor(m, mi), d = o.d ?? { first: 'them' as const, us: [], them: [], bans: [] }, r = m.ids.map((id) => o.ready?.(id) ?? { playable: true, bonus: 0 });
   const tot = v.pick.reduce((a, b) => a + b, 0) || 1, mean = v.str.reduce((a, z, i) => a + z * v.pick[i], 0) / tot, gone = new Set([...d.us, ...d.them, ...d.bans]);
   const picks = m.ids.map((id, i) => ({ i, id, z: v.str[i] - mean + caution(v.pick[i]) + r[i].bonus })).filter((x) => !gone.has(x.i) && r[x.i].playable && v.pick[x.i] >= 30).sort((a, b) => b.z - a.z).slice(0, 3);
-  // свои лёгкие пики банить не зовём; без аккаунта сильнейших можно и взять, и забанить
-  const keep = new Set(o.ready ? picks.map((p) => p.i) : []);
+  // одно и то же нельзя и брать, и банить: иначе в общей мете оба списка совпали бы
+  const keep = new Set(picks.map((p) => p.i));
   const bans = suggestBans(v, { ...d, allowed: (i) => r[i].playable, foe: o.hist ? (i) => foeOf(o.hist!, m.ids[i]) : undefined }).filter((b) => b.threat > 0 && !keep.has(b.i) && v.pick[b.i] + v.ban[b.i] >= 30).slice(0, 3);
   return {
     picks: picks.map((p) => ({ id: p.id, win: sig(p.z), map: v.str[p.i] - mean, acc: r[p.i].bonus, own: o.hist?.me.get(p.id) })),

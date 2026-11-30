@@ -39,7 +39,7 @@ describe('три пика и три бана', () => {
     expect(forMap(m, 0, { hist }).bans[0].id).toBe(23); expect(forMap(m, 0, { hist }).bans[0].vs!.n).toBeGreaterThan(50);
   });
   it('забаненных и взятых нет нигде', () => { const r = forMap(model(str), 0, { d: { first: 'us', us: [], them: [], bans: [0, 3] } }); expect(r.picks.map((x) => x.id)).not.toContain(0); expect(r.bans.map((x) => x.id)).not.toContain(3); });
-  it('без аккаунта баны те же, что в драфте', () => { const m = model(str), list = suggestBans(viewFor(m, 0), { first: 'them', us: [], them: [], bans: [], allowed: () => true }); expect(forMap(m, 0).bans.map((b) => b.i)).toEqual(list.filter((b) => b.threat > 0).slice(0, 3).map((b) => b.i)); });
+  it('без аккаунта баны те же, что в драфте, но не повторяют пики', () => { const m = model(str), top = [0, 1, 2], list = suggestBans(viewFor(m, 0), { first: 'them', us: [], them: [], bans: [], allowed: () => true }); expect(forMap(m, 0).bans.map((b) => b.i)).toEqual(list.filter((b) => b.threat > 0 && !top.includes(b.i)).slice(0, 3).map((b) => b.i)); });
 });
 describe('итог матча', () => {
   const T = 1e12, r = (o: Partial<Result> = {}): Result => ({ k: 'a', t: T, map: 50, me: 1, us: [1, 2, 3], them: [4, 5, 6], win: 0.6, advised: true, won: null, ...o }), b = (o: Partial<Battle> = {}): Battle => ({ t: T + 8 * 60_000, map: 50, rank: 15, me: 1, allies: [3, 2], foes: [6, 4, 5], won: true, w: 2, l: 0, ...o });
