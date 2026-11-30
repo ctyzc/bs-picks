@@ -11,6 +11,7 @@ import { Face, Icon, MapBoard } from './parts.tsx';
 import { BrawlerSearch } from './search.tsx';
 import { CoinScreen, MapSearch } from './start.tsx';
 import { Stale } from './pages.tsx';
+import { Watch } from './watch.tsx';
 import { blocked, nextSlot, pack, shareUrl, stage, store, useDraft, type DraftState, type Slot } from './state.ts';
 import type { Ask } from './worker.ts';
 import { foeOf, forMap, upsert, type MyBan } from '../engine/personal.ts';
@@ -33,8 +34,9 @@ function useEngine(model: Model, rawModel: unknown, ask: Omit<Ask, 'id'> | null)
 }
 
 type Dispatch = ReturnType<typeof useDraft>[1];
-export function DraftPage({ model, raw, acc, trial, st: stats, openAccount }: { model: Model; raw: unknown; acc: Accounts; trial: Set<number>; st: Stats; openAccount: (() => void) | null }) {
-  const [s, act] = useDraft();
+interface Props { model: Model; raw: unknown; acc: Accounts; trial: Set<number>; st: Stats; openAccount: (() => void) | null }
+export function DraftPage(p: Props) { const [s, act] = useDraft(); return <><Watch model={p.model} s={s} act={act} /><Draft {...p} s={s} act={act} /></>; }
+function Draft({ model, raw, acc, trial, st: stats, openAccount, s, act }: Props & { s: DraftState; act: Dispatch }) {
   const [auto, setAuto] = useState(() => store.get('bs-auto', true)), [copied, setCopied] = useState(false), [view, setView] = useState<'tips' | 'all'>('tips'), [q, setQ] = useState('');
   const map = MAPS.find((m) => m.id === s.map) ?? null, mi = map ? model.maps.findIndex((m) => m.id === map.id) : -1;
   const st = stage(s), slot = nextSlot(s), block = useMemo(() => blocked(s, slot), [s]);

@@ -1,5 +1,6 @@
 import { useEffect, useReducer } from 'preact/hooks';
 import { ORDER, type Side } from '../engine/draft.ts';
+import type { Seen } from '../engine/scan-session.ts';
 
 export type Slot = { kind: 'ban' | 'us' | 'them'; i: number };
 export type Stage = 'ban' | 'pick' | 'done';
@@ -14,7 +15,7 @@ export interface DraftState {
 export const empty = (o: Partial<DraftState> = {}): DraftState => ({ map: null, first: 'us', coin: false, bansDone: false, bans: Array(6).fill(null), us: Array(3).fill(null), them: Array(3).fill(null), me: null, target: null, past: [], ...o });
 export type Act =
   | { t: 'map'; id: number } | { t: 'coin'; v: Side } | { t: 'toCoin' } | { t: 'toMap' } | { t: 'me'; i: number | null }
-  | { t: 'put'; id: number } | { t: 'clear'; s: Slot } | { t: 'target'; s: Slot | null } | { t: 'stage'; v: 'ban' | 'pick' } | { t: 'undo' } | { t: 'reset' } | { t: 'newMap' } | { t: 'load'; s: DraftState };
+  | { t: 'put'; id: number } | { t: 'clear'; s: Slot } | { t: 'target'; s: Slot | null } | { t: 'stage'; v: 'ban' | 'pick' } | { t: 'undo' } | { t: 'reset' } | { t: 'newMap' } | { t: 'load'; s: DraftState } | { t: 'seen'; was: Seen | null; now: Seen } | { t: 'fill'; s: Slot; id: number };
 
 export const stage = (s: DraftState): Stage => (!s.bansDone ? 'ban' : [...s.us, ...s.them].every((x) => x !== null) && !s.target ? 'done' : 'pick');
 /** Слот, куда попадёт следующий боец. */
@@ -62,7 +63,33 @@ export function reduce(s: DraftState, a: Act): DraftState {
     // посреди драфта меняют ошибочную карту, а после конца начинается новый матч с новой монеткой
     case 'newMap': return empty({ first: s.first, coin: stage(s) !== 'done' });
     case 'load': return a.s;
+    case 'seen': return applySeen(s, a.was, a.now);
+    case 'fill': return fill({ ...s, past: push(s) }, a.s, a.id);
   }
+}
+/** Поставить бойца точно в слот. Тот же боец из другого слота той же половины уходит: на экране он стоит только в одном месте. */
+function fill(s: DraftState, slot: Slot, id: number): DraftState {
+  let n = s;
+  for (const k of ['us', 'them'] as const) at(s, k).forEach((x, i) => { if (x === id) n = write(n, { kind: k, i }, null); });
+  s.bans.forEach((x, i) => { if (x === id && (slot.kind !== 'ban' || (i < 3) === (slot.i < 3))) n = write(n, { kind: 'ban', i }, null); });
+  return { ...write(n, slot, id), target: null };
+}
+/** Слияние с экраном: слот меняется, только если изменилось само распознанное, поэтому ручная правка остаётся. */
+export function applySeen(s: DraftState, was: Seen | null, now: Seen): DraftState {
+  let n = s, same = was && was.epoch === now.epoch ? was : null;
+  // новый драфт на экране; при первом подключении начатый руками драфт не стираем
+  if (!same && now.epoch && (was?.epoch ? taken(s).length > 0 || s.map !== null : stage(s) === 'done')) n = empty({ past: push(s) });
+  if (now.first && now.first !== same?.first) n = { ...n, first: now.first, coin: true };
+  if (now.me !== null && now.me !== same?.me) n = { ...n, me: now.me };
+  for (const k of ['us', 'them'] as const) now[k].forEach((id, i) => { if (id !== null && id !== same?.[k][i] && n[k][i] !== id) n = fill(n, { kind: k, i }, id); });
+  // баны сравниваем наборами: игроки меняются местами, и значки переезжают вместе с ними
+  for (const [k, base] of [['banUs', 0], ['banThem', 3]] as const) {
+    const old = has(same?.[k] ?? []), half = () => n.bans.slice(base, base + 3), add = has(now[k]).filter((id) => !old.includes(id)), gone = old.filter((id) => !now[k].includes(id));
+    for (const id of gone) if (now[k].every((x) => x !== null) && new Set(now[k]).size === 3) { const i = half().indexOf(id); if (i >= 0) n = write(n, { kind: 'ban', i: base + i }, null); }
+    for (const id of add) { if (half().includes(id)) continue; const i = half().indexOf(null); if (i >= 0) n = fill(n, { kind: 'ban', i: base + i }, id); }
+  }
+  if (now.pick && !same?.pick) n = { ...n, bansDone: true, target: null };
+  return n === s ? s : { ...n, past: n.past === s.past ? push(s) : n.past };
 }
 export const pack = (s: DraftState) => [s.map ?? 0, s.coin ? s.first[0] : 'x', s.bansDone ? 1 : 0, ...[s.bans, s.us, s.them].map((a) => a.map((x) => x ?? '').join('-')), s.me ?? ''].join('.');
 export function unpack(h: string): DraftState | null {
