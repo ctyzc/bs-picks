@@ -17,6 +17,8 @@ import type { Ask } from './worker.ts';
 import { foeOf, forMap, upsert, type MyBan } from '../engine/personal.ts';
 import { ForMe, Outcome } from './forme.tsx';
 import type { Stats } from './history.ts';
+import { applyMarks } from '../engine/marks.ts';
+import { setMark, useMarks } from './marks.ts';
 
 interface Res { id: number; win: number; turn: string | null; bans?: BanAdvice[]; picks?: Advice[]; threats?: Advice[]; next?: Advice[]; rank?: number; ms: number }
 export interface Accounts { mine: Profile | null; mates: (Profile | null)[] }
@@ -41,7 +43,9 @@ function Draft({ model, raw, acc, trial, st: stats, openAccount, s, act }: Props
   const map = MAPS.find((m) => m.id === s.map) ?? null, mi = map ? model.maps.findIndex((m) => m.id === map.id) : -1;
   const st = stage(s), slot = nextSlot(s), block = useMemo(() => blocked(s, slot), [s]);
   const prof = (i: number | null): Profile | null => (i === null ? null : s.me === i ? acc.mine : acc.mates[[0, 1, 2].filter((x) => x !== s.me).indexOf(i)] ?? null);
-  const limits = (i: number | null) => {
+  const marks = useMarks();
+  const limits = (i: number | null) => { const l = rawLimits(i), self = s.me !== null ? i === s.me : i === null && st === 'ban'; return self ? applyMarks(model.ids, marks, l.allowed, l.bonus) : l; };
+  const rawLimits = (i: number | null): { allowed: boolean[] | null; bonus: number[] | null } => {
     const p = i === null && st === 'ban' && s.me === null ? acc.mine : prof(i); if (!p) return { allowed: null, bonus: null };
     const h = p === acc.mine ? stats.hist : null, r = model.ids.map((id) => ready(model, p, id, trial, h));
     return { allowed: r.map((x) => x.playable), bonus: r.map((x) => x.bonus) };
@@ -51,7 +55,7 @@ function Draft({ model, raw, acc, trial, st: stats, openAccount, s, act }: Props
     if (!map || mi < 0) return null;
     const free = s.us.indexOf(null), done = st === 'done' && s.me !== null, L = limits(st === 'ban' ? s.me : done ? s.me : slot?.kind === 'us' ? slot.i : null), N = limits(free < 0 ? null : free);
     return { map: mi, phase: st === 'ban' ? 'ban' : 'pick', d: { first: s.first, us: idx(s.us), them: idx(s.them), bans: idx(s.bans) }, allowed: L.allowed, bonus: L.bonus, nextAllowed: N.allowed, nextBonus: N.bonus, foe: stats.hist ? model.ids.map((id) => foeOf(stats.hist!, id)) : null, check: done ? s.me : null };
-  }, [s, map, mi, acc, trial, model, stats.hist]);
+  }, [s, map, mi, acc, trial, model, stats.hist, marks]);
   const res = useEngine(model, raw, ask);
   const all = useMemo(() => brawlerEntries(model.ids), [model]);
   const entries = useMemo(() => all.filter((e) => !block.has(e.key)), [all, block]);
@@ -61,7 +65,7 @@ function Draft({ model, raw, acc, trial, st: stats, openAccount, s, act }: Props
   if (!map) return <MapSearch model={model} s={s} act={act} />;
   if (!s.coin) return <CoinScreen map={map} act={act} />;
   // личные пики и баны на карте: свои первые три бана сверху, остальные советы ниже
-  const fm = useMemo(() => (st === 'ban' && mi >= 0 && !foeBan && slot ? forMap(model, mi, { ready: acc.mine ? (id) => ready(model, acc.mine!, id, trial, stats.hist) : undefined, hist: stats.hist, d: { first: s.first, us: [], them: [], bans: idx(s.bans) } }) : null), [st, mi, model, s.bans, s.first, slot, foeBan, acc.mine, trial, stats.hist]);
+  const fm = useMemo(() => (st === 'ban' && mi >= 0 && !foeBan && slot ? forMap(model, mi, { marks, ready: acc.mine ? (id) => ready(model, acc.mine!, id, trial, stats.hist) : undefined, hist: stats.hist, d: { first: s.first, us: [], them: [], bans: idx(s.bans) } }) : null), [st, mi, model, s.bans, s.first, slot, foeBan, acc.mine, trial, stats.hist, marks]);
   // законченный драфт запоминаем, чтобы отметить исход
   const key = st === 'done' && s.me !== null ? pack(s) : null;
   useEffect(() => { const rank = res?.rank; if (key && res && rank !== undefined) stats.setResults((l) => upsert(l, { k: key, t: Date.now(), map: s.map!, me: s.us[s.me!]!, us: s.us as number[], them: s.them as number[], win: res.win, advised: rank >= 0 && rank < 5, won: null })); }, [key, res]);
@@ -72,6 +76,7 @@ function Draft({ model, raw, acc, trial, st: stats, openAccount, s, act }: Props
   const heading = slot?.kind === 'ban' ? (slot.i < 3 ? L(`Наш бан ${slot.i + 1} из 3`, `Our ban ${slot.i + 1} of 3`) : L(`Бан соперника ${slot.i - 2} из 3`, `Enemy ban ${slot.i - 2} of 3`)) : st === 'ban' ? L('Баны расставлены', 'Bans are set') : slot?.kind === 'us' ? (myTurn ? L('Твой пик', 'Your pick') : s.me === null ? L('Наш пик', 'Our pick') : L('Пик тиммейта', 'Teammate pick')) : slot?.kind === 'them' ? L('Пик соперника', 'Enemy pick') : L('Драфт готов', 'Draft complete');
   const share = async () => { try { await navigator.clipboard.writeText(shareUrl(s)); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { prompt(L('Ссылка на драфт', 'Draft link'), shareUrl(s)); } };
   const lack = (id: number) => { if (!myTurn || !acc.mine) return null; const r = ready(model, acc.mine, id, trial); return r.playable ? null : r.missing[0]; };
+  const hidden = model.ids.filter((id) => marks[id] === 'no' && !block.has(id));
   const gridIds = gridOrder(model, mi, block, st, q, all);
   const nBans = (a: number, b: number) => s.bans.slice(a, b).filter((x) => x !== null).length;
   const showGrid = view === 'all' || foeBan;
@@ -107,12 +112,14 @@ function Draft({ model, raw, acc, trial, st: stats, openAccount, s, act }: Props
           : showGrid ? <ul class="grid">{gridIds.map((id) => { const no = lack(id); return <li key={id}><button class={no ? 'no' : ''} title={no ?? nm(id)} onClick={() => put(id)}><Face id={id} /><small>{nm(id)}</small></button></li>; })}</ul>
           : !res ? <p class="wait">{L('Считаю…', 'Thinking…')}</p>
           : res.bans ? <ol class="recs">{rest.slice(0, fm ? 5 : 8).map((b, k) => <BanRow key={b.i} k={k + (fm?.bans.length ?? 0)} b={b} id={model.ids[b.i]} onClick={() => put(model.ids[b.i])} />)}</ol>
-          : res.picks ? <ol class="recs">{res.picks.slice(0, 8).map((a, k) => <PickRow key={a.i} k={k} a={a} model={model} s={s} map={map} build={myTurn} prof={myTurn ? acc.mine : null} onClick={() => put(model.ids[a.i])} />)}</ol>
+          : res.picks ? <ol class="recs">{res.picks.slice(0, 8).map((a, k) => <PickRow key={a.i} k={k} a={a} model={model} s={s} map={map} build={myTurn} prof={myTurn ? acc.mine : null} mark={myTurn ? marks[model.ids[a.i]] ?? null : undefined} onClick={() => put(model.ids[a.i])} />)}</ol>
           : res.threats ? <>
               {res.next && res.next.length > 0 && <p class="ready">{L('Готовь', 'Get ready')}: {res.next.map((a) => nm(model.ids[a.i])).join(', ')}</p>}
               <p class="sub">{L('Сильнее всего у соперника сейчас:', 'Strongest for the enemy right now:')}</p>
               <ol class="recs">{res.threats.slice(0, 6).map((a, k) => <PickRow key={a.i} k={k} a={a} model={model} s={s} map={map} foe onClick={() => put(model.ids[a.i])} />)}</ol></>
           : null}
+        {myTurn && view === 'tips' && res?.picks?.length === 0 && <p class="wait">{L('Советовать некого: все доступные бойцы заняты или отмечены «не предлагать».', 'No tips left: every available brawler is taken or marked “don’t suggest”.')}</p>}
+        {myTurn && view === 'tips' && hidden.length > 0 && <p class="hid">{L('Не предлагаю', 'Not suggested')}: {hidden.map((id) => <button key={id} onClick={() => setMark(id, undefined)} aria-label={L(`Снова предлагать: ${nm(id)}`, `Suggest again: ${nm(id)}`)}><Face id={id} />{nm(id)} ✕</button>)}</p>}
         {mi < 0 && <p class="wait">{L('По этой карте пока нет боёв.', 'No battles on this map yet.')}</p>}
       </div>
     </section>
@@ -170,14 +177,14 @@ function Why({ r, model }: { r: Reason; model: Model }) {
   const t = r.kind === 'map' ? `${pp(r.delta)} ${L('на карте', 'on this map')}` : r.kind === 'vs' ? `${pp(r.delta)} ${L('против', 'vs')}: ${who}` : r.kind === 'with' ? `${pp(r.delta)} ${L('вместе', 'with')}: ${who}` : r.kind === 'risk' ? `${L('боится', 'weak to')}: ${who}` : `${pp(r.delta)} ${L('прокачка', 'upgrades')}`;
   return <span class={'why ' + (good ? 'good' : 'bad')}>{t}{r.kind === 'map' && r.n !== undefined && r.n < 60 ? L(', боёв мало', ', few battles') : ''}</span>;
 }
-function PickRow({ a, k, model, s, map, prof, foe, build: withBuild, onClick }: { a: Advice; k: number; model: Model; s: DraftState; map: GameMap; prof?: Profile | null; foe?: boolean; build?: boolean; onClick: () => void }) {
+function PickRow({ a, k, model, s, map, prof, foe, build: withBuild, mark, onClick }: { mark?: 'my' | 'no' | null; a: Advice; k: number; model: Model; s: DraftState; map: GameMap; prof?: Profile | null; foe?: boolean; build?: boolean; onClick: () => void }) {
   const id = model.ids[a.i], know = KNOW.get(id);
   const top = a.reasons.filter((r) => r.kind === 'map' || r.kind === 'risk' || r.kind === 'safe' || Math.abs(r.delta) >= 0.03);
   top.sort((x, y) => (x.kind === 'map' ? -1 : y.kind === 'map' ? 1 : Math.abs(y.delta) - Math.abs(x.delta)));
   const b = withBuild && k < 3 && know ? myBuild(model, map, s, id, prof ?? null) : null;
   return <li><button class={'rec' + (k === 0 ? ' best' : '') + (foe ? ' foe' : '')} onClick={onClick}>
-    <i>{k + 1}</i><Face id={id} /><span class="body"><b>{nm(id)}</b><span class="whys">{top.slice(0, 3).map((r, j) => <Why key={j} r={r} model={model} />)}</span>
-      {b && <small class="mini">{b.gadget.name}, {b.star.name}</small>}</span><strong>{pct1(foe ? 1 - a.win : a.win)}</strong></button></li>;
+    <i>{k + 1}</i><Face id={id} /><span class="body"><b>{nm(id)}</b><span class="whys">{mark === 'my' && <span class="why good">{L('твой боец', 'your brawler')}</span>}{top.slice(0, 3).map((r, j) => <Why key={j} r={r} model={model} />)}</span>
+      {b && <small class="mini">{b.gadget.name}, {b.star.name}</small>}</span><strong>{pct1(foe ? 1 - a.win : a.win)}</strong></button>{mark !== undefined && <button class="mk" title={L('Не предлагать мне этого бойца', 'Don’t suggest this brawler to me')} aria-label={L(`Не предлагать: ${nm(id)}`, `Don’t suggest: ${nm(id)}`)} onClick={() => setMark(id, 'no')}>✕</button>}</li>;
 }
 function BanRow({ b, k, id, onClick }: { b: BanAdvice; k: number; id: number; onClick: () => void }) {
   return <li><button class={'rec' + (k === 0 ? ' best' : '')} onClick={onClick}><i>{k + 1}</i><Face id={id} /><span class="body"><b>{nm(id)}</b><span class="whys">

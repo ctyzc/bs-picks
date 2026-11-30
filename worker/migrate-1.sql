@@ -1,0 +1,2 @@
+ALTER TABLE battles ADD COLUMN perf TEXT;
+ALTER TABLE battles ADD COLUMN bans TEXT;

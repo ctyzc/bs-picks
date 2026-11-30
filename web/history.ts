@@ -61,8 +61,11 @@ export function useStats(model: Model | null, tag: string | null): Stats {
     // отметка визита: без визитов 30 дней сервер сам забывает аккаунт
     if (on) void enable(tag!);
   }, []);
+  // окно сайта во время игры часто чем-то закрыто, поэтому ждём итог и в фоне: это не больше 22 запросов
   const waiting = on && results.some((r) => r.won === null && Date.now() - r.t < 45 * 60_000);
-  useEffect(() => { if (!waiting) return; const i = setInterval(() => { if (!document.hidden) void refresh(); }, 120_000); return () => clearInterval(i); }, [waiting]);
+  useEffect(() => { if (!waiting) return; const i = setInterval(() => void refresh(), 120_000); return () => clearInterval(i); }, [waiting]);
+  // отмеченный руками матч из ожидания выходит, но бой в логе всё равно нужен: там качество игры
+  useEffect(() => { if (!on) return; const last = results.at(-1); if (!last || Date.now() - last.t > 45 * 60_000 || last.by !== 'me') return; const i = setTimeout(() => void refresh(), 120_000); return () => clearTimeout(i); }, [results, on]);
   const all = useMemo(() => (model ? analyze(model, on ? s.battles : []) : { n: 0, wins: 0, level: 0, me: new Map(), foe: new Map(), ally: new Map(), map: new Map() }), [model, s.battles, on]);
   return { on, owner: s.owner, battles: on ? s.battles : [], all, hist: all.n >= MIN_HIST ? all : null, busy, trouble, enable, disable, refresh, results, setResults };
 }

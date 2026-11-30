@@ -9,12 +9,14 @@ export interface DB { prepare(sql: string): Stmt; batch(s: Stmt[]): Promise<unkn
 export const LIMITS = { accounts: 100, idleDays: 30, keepDays: 120, perCron: 15, gap: 18 * 60_000, minGap: 90_000, maxRows: 1500 };
 const DAY = 864e5;
 
+/** Качество игры самого игрока за матч; null, если игра статистику не прислала. */
+const perfOf = (p: { kills: number; deaths: number; dmg: number; heal: number; taken: number; rounds: number }) => (p.rounds ? [p.kills, p.deaths, p.dmg, p.heal, p.taken, p.rounds] : null);
 /** Раунды лога в матчи с точки зрения одного игрока. Тегов соперников и союзников на выходе нет. */
 export function battlesOf(items: ApiBattle[], tag: string, now: number): Battle[] {
   return groupSets(items, tag, now).flatMap((s) => {
     const i = s.tags.indexOf(tag); if (i < 0) return [];
     const mineA = i < 3, side = (a: boolean) => s.players.slice(a ? 0 : 3, a ? 3 : 6).map((p) => p.id), w = mineA ? s.winsA : s.winsB, l = mineA ? s.winsB : s.winsA;
-    return [{ t: s.time, map: s.mapId, rank: Math.round(s.ranks[i]), me: s.players[i].id, allies: side(mineA).filter((_, k) => k !== i % 3), foes: side(!mineA), won: w > l, w, l }];
+    return [{ t: s.time, map: s.mapId, rank: Math.round(s.ranks[i]), me: s.players[i].id, allies: side(mineA).filter((_, k) => k !== i % 3), foes: side(!mineA), won: w > l, w, l, perf: perfOf(s.players[i]), bans: s.bansA.length + s.bansB.length ? { us: mineA ? s.bansA : s.bansB, them: mineA ? s.bansB : s.bansA } : null }];
   });
 }
 export const hash = async (key: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bs-picks:' + key)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -40,14 +42,14 @@ export async function save(db: DB, tag: string, list: Battle[], now: number) {
   const rows = JSON.stringify(list.map((b) => ({ ...b, allies: b.allies.join(','), foes: b.foes.join(','), won: b.won ? 1 : 0 })));
   const col = (k: string) => `json_extract(value, '$.${k}')`;
   await db.batch([
-    db.prepare(`INSERT OR IGNORE INTO battles (tag, t, map, rank, me, allies, foes, won, w, l) SELECT ?, ${['t', 'map', 'rank', 'me', 'allies', 'foes', 'won', 'w', 'l'].map(col).join(', ')} FROM json_each(?) WHERE EXISTS (SELECT 1 FROM tracked WHERE tag = ?)`).bind(tag, rows, tag),
+    db.prepare(`INSERT INTO battles (tag, t, map, rank, me, allies, foes, won, w, l, perf, bans) SELECT ?, ${['t', 'map', 'rank', 'me', 'allies', 'foes', 'won', 'w', 'l', 'perf', 'bans'].map(col).join(', ')} FROM json_each(?) WHERE EXISTS (SELECT 1 FROM tracked WHERE tag = ?) ON CONFLICT (tag, t) DO UPDATE SET perf = COALESCE(battles.perf, excluded.perf), bans = COALESCE(battles.bans, excluded.bans) WHERE (battles.perf IS NULL AND excluded.perf IS NOT NULL) OR (battles.bans IS NULL AND excluded.bans IS NOT NULL)`).bind(tag, rows, tag),
     db.prepare('UPDATE tracked SET polled = ? WHERE tag = ?').bind(now, tag),
   ]);
 }
 export async function load(db: DB, tag: string): Promise<Battle[]> {
-  const { results } = await db.prepare('SELECT t, map, rank, me, allies, foes, won, w, l FROM battles WHERE tag = ? ORDER BY t DESC LIMIT ?').bind(tag, LIMITS.maxRows).all<{ t: number; map: number; rank: number; me: number; allies: string; foes: string; won: number; w: number; l: number }>();
+  const { results } = await db.prepare('SELECT t, map, rank, me, allies, foes, won, w, l, perf, bans FROM battles WHERE tag = ? ORDER BY t DESC LIMIT ?').bind(tag, LIMITS.maxRows).all<{ t: number; map: number; rank: number; me: number; allies: string; foes: string; won: number; w: number; l: number; perf: string | null; bans: string | null }>();
   const nums = (s: string) => s.split(',').filter(Boolean).map(Number);
-  return results.map((r) => ({ ...r, allies: nums(r.allies), foes: nums(r.foes), won: !!r.won }));
+  return results.map((r) => ({ ...r, allies: nums(r.allies), foes: nums(r.foes), won: !!r.won, perf: r.perf ? (JSON.parse(r.perf) as number[]) : null, bans: r.bans ? (JSON.parse(r.bans) as NonNullable<Battle['bans']>) : null }));
 }
 export type Fetcher = (path: string) => Promise<{ status: number; body: unknown }>;
 /** Опрос одного аккаунта; не чаще раза в полторы минуты. */

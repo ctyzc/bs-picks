@@ -14,6 +14,8 @@ import { store } from './state.ts';
 import type { Accounts } from './draft.tsx';
 import { forMap } from '../engine/personal.ts';
 import { ForMe, MyStats } from './forme.tsx';
+import { nextMark } from '../engine/marks.ts';
+import { setMark, useMarks } from './marks.ts';
 import type { Stats } from './history.ts';
 
 const MapSelect = ({ model, v, set }: { model: Model; v: number; set: (n: number) => void }) =>
@@ -45,7 +47,8 @@ export function MetaPage({ model, mine, trial, st, place, setPlace, open }: { mo
   }, [mi]);
   const own = useMemo(() => maxed(mine), [mine]);
   const rows = useMemo(() => (mi === null ? [] : tiers(model, mi)), [model, mi]);
-  const fm = useMemo(() => (mi === null ? null : forMap(model, mi, { ready: mine ? (id) => ready(model, mine, id, trial, st.hist) : undefined, hist: st.hist })), [model, mi, mine, trial, st.hist]);
+  const marks = useMarks();
+  const fm = useMemo(() => (mi === null ? null : forMap(model, mi, { marks, ready: mine ? (id) => ready(model, mine, id, trial, st.hist) : undefined, hist: st.hist })), [model, mi, mine, trial, st.hist, marks]);
   if (mi === null) return <MapPicker maps={maps} initial={first} onPick={(m) => { setFirst(''); set(model.maps.findIndex((x) => x.id === m.id)); scrollTo(0, 0); }} />;
   const cut: [string, number, string][] = [['S', 0.54, L('сильнейшие', 'strongest')], ['A', 0.52, L('сильные', 'strong')], ['B', 0.5, L('выше среднего', 'above average')], ['C', 0.48, L('ниже среднего', 'below average')], ['D', 0, L('слабые', 'weak')]];
   const go = (id: number) => { setPlace({ mi, y: scrollY }); open(id, mi); };
@@ -90,6 +93,14 @@ export async function fetchProfile(tag: string): Promise<Profile> {
   if (!r.ok) throw new Error(L('Сервер Brawl Stars не отвечает. Попробуй позже.', 'The Brawl Stars server is not responding. Try later.'));
   return { ...(await r.json()), fetched: Date.now() } as Profile;
 }
+function MarksEditor({ model }: { model: Model }) {
+  const m = useMarks(), [open, setOpen] = useState(false), name = (k: string | undefined) => (k === 'my' ? L('мой боец', 'my brawler') : k === 'no' ? L('не предлагать', 'don’t suggest') : L('как решит сайт', 'let the site decide'));
+  const list = (k: 'my' | 'no') => model.ids.filter((id) => m[id] === k).sort((a, b) => nm(a).localeCompare(nm(b))), my = list('my'), no = list('no');
+  return <section class="plist"><h2>{L('Кого мне предлагать', 'Who to suggest to me')}</h2><p class="sub">{L('Отметки действуют сразу и только на твой пик. «Не предлагать» убирает бойца из советов, но через поиск его взять можно. Хранятся в этом браузере.', 'Marks apply at once and only to your pick. “Don’t suggest” removes a brawler from tips, but you can still pick it through search. Stored in this browser.')}</p>
+    {my.length > 0 && <p>{L('Мои', 'Mine')}: {my.map(nm).join(', ')}</p>}{no.length > 0 && <p>{L('Не предлагать', 'Don’t suggest')}: {no.map(nm).join(', ')}</p>}
+    <div class="chips"><button class="act ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? L('Готово', 'Done') : L('Отметить бойцов', 'Mark brawlers')}</button></div>
+    {open && <><p class="sub">{L('Нажимай на портрет: один раз «мой», два раза «не предлагать», три раза снять отметку.', 'Tap a portrait: once for “mine”, twice for “don’t suggest”, three times to clear.')}</p><ul class="roster small marks">{model.ids.map((id) => <li key={id}><button class={m[id] ?? ''} aria-label={`${nm(id)}: ${name(m[id])}`} title={name(m[id])} onClick={() => setMark(id, nextMark(m[id]))}><Face id={id} /><b>{nm(id)}</b></button></li>)}</ul></>}</section>;
+}
 export function AccountPage({ model, acc, st, setAcc, trial, setTrial }: { model: Model; acc: Accounts; st: Stats; setAcc: (a: Accounts) => void; trial: Set<number>; setTrial: (t: Set<number>) => void }) {
   const [busy, setBusy] = useState<number | null>(null), [err, setErr] = useState<[number, string] | null>(null), [show, setShow] = useState(false);
   const load = async (slot: number, text: string) => {
@@ -117,12 +128,13 @@ export function AccountPage({ model, acc, st, setAcc, trial, setTrial }: { model
     return { can, todo, polish };
   }, [p, model, trial]);
   if (!API) return <main class="page"><h1>{L('Мой аккаунт', 'My account')}</h1><p class="lead">{L('Подключение аккаунта ещё не настроено: нужен сервер профилей на Cloudflare. Драфт, мета и сборки работают без него.', 'The profile server is not set up yet. Drafts, meta and builds work without it.')}</p></main>;
-  return <main class="page acc"><header class="top"><div><h1>{L('Мой аккаунт', 'My account')}</h1><p>{L('Нужен только тег из профиля игры, пароль не нужен. Тег хранится в этом браузере. Вместе с подключением сервер начинает копить историю твоих ранговых боёв: боец, составы, исход, без тегов других игроков. Отключение удаляет историю.', 'Only the tag from your game profile is needed, no password. It is stored in this browser. Connecting also starts a history of your ranked battles on the server: brawler, line-ups and result, without other players’ tags. Disconnecting deletes it.')}</p></div></header>
+  return <main class="page acc"><header class="top"><div><h1>{L('Мой аккаунт', 'My account')}</h1><p>{L('Нужен только тег из профиля игры, пароль не нужен. Тег хранится в этом браузере. Вместе с подключением сервер начинает копить историю твоих ранговых боёв: боец, твои урон, убийства и смерти, составы, баны, исход, без тегов других игроков. Отключение удаляет историю.', 'Only the tag from your game profile is needed, no password. It is stored in this browser. Connecting also starts a history of your ranked battles on the server: brawler, your damage, kills and deaths, line-ups, bans and result, without other players’ tags. Disconnecting deletes it.')}</p></div></header>
     {[0, 1, 2].map((slot) => { const pr = slot === 0 ? acc.mine : acc.mates[slot - 1]; return <form key={slot} class="tag" onSubmit={(e) => { e.preventDefault(); void load(slot, (e.currentTarget.elements.namedItem('tag') as HTMLInputElement).value); }}>
       <label>{slot === 0 ? L('Твой тег', 'Your tag') : L(`Тиммейт ${slot}, если играете вместе`, `Teammate ${slot}, if you play together`)}<input name="tag" placeholder="#2PP0LYQ" key={pr?.tag ?? ''} defaultValue={pr?.tag ?? ''} autocapitalize="characters" autocomplete="off" spellcheck={false} /></label>
       <button class="act" disabled={busy !== null}>{busy === slot ? L('Загружаю…', 'Loading…') : pr ? L('Обновить', 'Refresh') : L('Подключить', 'Connect')}</button>{pr && <button type="button" class="act ghost" onClick={() => drop(slot)}>{L('Отключить', 'Disconnect')}</button>}
       {pr && <p class="got">{pr.name}, {num(pr.trophies)} {L('кубков', 'trophies')}{pr.rankedElo ? `, ${num(pr.rankedElo)} Elo` : ''}. {L('Бойцов силы 11', 'Power 11 brawlers')}: {pr.brawlers.filter((b) => b.power >= 11).length}</p>}{err?.[0] === slot && <p class="err" role="alert">{err[1]}</p>}</form>; })}
     {p && <MyStats st={st} mine={p} />}
+    <MarksEditor model={model} />
     {up && p && <><section class="plist"><h2>{L('Что качать дальше', 'What to upgrade next')}</h2><p class="sub">{L(`Кто сильнее всего добавит вариантов на картах сезона. Сейчас тебе доступно ${up.can.size}.`, `Who adds the most options on this season's maps. You have ${up.can.size} available.`)}</p><ul>{up.todo.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b><small>{x.maps.join(', ')}</small></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section>
       <section class="plist"><h2>{L('Что докупить сильным бойцам', 'What to buy for strong brawlers')}</h2><ul>{up.polish.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section></>}
     <section class="plist"><h2>{L('Бесплатные бойцы сезона', 'Free brawlers this season')}</h2><p class="sub">{trial.size ? L('Они доступны всем в полной прокачке. Если список неверный, поправь.', 'Everyone gets them fully upgraded. Fix the list if it is wrong.') : L('Пока не определены по боям. Отметь их сам по экрану игры.', 'Not detected from battles yet. Mark them from the game screen.')}</p><div class="chips">{[...trial].map((id) => <span key={id}>{nm(id)}</span>)}<button class="act ghost" onClick={() => setShow(!show)}>{show ? L('Готово', 'Done') : L('Изменить', 'Edit')}</button></div>

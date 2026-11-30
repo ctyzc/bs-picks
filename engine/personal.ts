@@ -1,9 +1,10 @@
 // Личная статистика: что говорят бои игрока сверх того, что предсказывает модель по составам.
 import { caution, suggestBans, type BanAdvice, type Draft } from './draft.ts';
+import { MY, type Marks } from './marks.ts';
 import { sig, value, viewFor, type MapView, type Model } from './model.ts';
 
-/** Один матч глазами игрока. Тегов других игроков здесь нет. */
-export interface Battle { t: number; map: number; rank: number; me: number; allies: number[]; foes: number[]; won: boolean; w: number; l: number }
+/** Один матч глазами игрока. Тегов других игроков здесь нет. perf: убийства, смерти, урон, лечение, полученный урон, раунды; только свои. */
+export interface Battle { t: number; map: number; rank: number; me: number; allies: number[]; foes: number[]; won: boolean; w: number; l: number; perf?: number[] | null; bans?: { us: number[]; them: number[] } | null }
 /** z — насколько лучше ожидания в логитах, уже стянуто к нулю; n, wins — сырые числа. */
 export interface Cell { n: number; wins: number; z: number }
 export interface Hist { n: number; wins: number; level: number; me: Map<number, Cell>; foe: Map<number, Cell>; ally: Map<number, Cell>; map: Map<number, Cell> }
@@ -48,8 +49,8 @@ export const foeOf = (h: Hist, id: number) => clamp(-(h.foe.get(id)?.z ?? 0), CA
 export interface MyPick { id: number; win: number; map: number; acc: number; own?: Cell }
 export interface MyBan extends BanAdvice { id: number; vs?: Cell }
 /** Три бойца, с которыми на карте проще победить, и три, кого лучше забанить. */
-export function forMap(m: Model, mi: number, o: { ready?: (id: number) => { playable: boolean; bonus: number }; hist?: Hist | null; d?: Pick<Draft, 'first' | 'us' | 'them' | 'bans'> } = {}): { picks: MyPick[]; bans: MyBan[] } {
-  const v = viewFor(m, mi), d = o.d ?? { first: 'them' as const, us: [], them: [], bans: [] }, r = m.ids.map((id) => o.ready?.(id) ?? { playable: true, bonus: 0 });
+export function forMap(m: Model, mi: number, o: { ready?: (id: number) => { playable: boolean; bonus: number }; hist?: Hist | null; marks?: Marks; d?: Pick<Draft, 'first' | 'us' | 'them' | 'bans'> } = {}): { picks: MyPick[]; bans: MyBan[] } {
+  const v = viewFor(m, mi), d = o.d ?? { first: 'them' as const, us: [], them: [], bans: [] }, r = m.ids.map((id) => { const x = o.ready?.(id) ?? { playable: true, bonus: 0 }, k = o.marks?.[id]; return { playable: x.playable && k !== 'no', bonus: x.bonus + (k === 'my' ? MY : 0) }; });
   const tot = v.pick.reduce((a, b) => a + b, 0) || 1, mean = v.str.reduce((a, z, i) => a + z * v.pick[i], 0) / tot, gone = new Set([...d.us, ...d.them, ...d.bans]);
   const picks = m.ids.map((id, i) => ({ i, id, z: v.str[i] - mean + caution(v.pick[i]) + r[i].bonus })).filter((x) => !gone.has(x.i) && r[x.i].playable && v.pick[x.i] >= 30).sort((a, b) => b.z - a.z).slice(0, 3);
   // одно и то же нельзя и брать, и банить: иначе в общей мете оба списка совпали бы

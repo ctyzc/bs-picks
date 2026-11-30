@@ -23,6 +23,23 @@ describe('лог игрока', () => {
   it('порядок команд в логе не важен', () => { const b = battlesOf([battle(60, 'victory', undefined, { flip: true }), battle(63, 'victory', undefined, { flip: true }), LOG[5]], '#2PP', NOW); expect(b[0]).toMatchObject({ me: 1, allies: [2, 3], foes: [4, 5, 6], won: true }); });
   it('теги других игроков никуда не попадают', () => expect(JSON.stringify(battlesOf(LOG, '#2PP', NOW))).not.toMatch(/#|"B"|"D"/));
 });
+describe('качество игры', () => {
+  const st = (k: number) => ({ kills: k, deaths: 2, damageDealt: 30000 + k, healing: 10, damageTaken: 20000 }), rich = (): ApiBattle[] => LOG.map((b, n) => ({ ...b, battle: { ...b.battle, teams: b.battle.teams!.map((t, q) => t.map((p, i) => ({ ...p, stats: st(q * 3 + i + n), bannedBrawler: { id: 16000000 + 20 + q * 3 + i } }))) } }));
+  it('суммируются раунды и только свои числа, баны по сторонам', () => { const b = battlesOf(rich(), '#2PP', NOW); expect(b[0].perf).toEqual([0 + 1 + 2, 6, 90003, 30, 60000, 3]); expect(b[0].bans).toEqual({ us: [20, 21, 22], them: [23, 24, 25] }); expect(JSON.stringify(b)).not.toMatch(/#/); });
+  it('сторона не зависит от порядка тегов и команд', () => { const b = battlesOf(rich(), '#E', NOW); expect(b[0].perf![0]).toBe(4 + 5 + 6); expect(b[0].bans).toEqual({ us: [23, 24, 25], them: [20, 21, 22] }); });
+  it('без статистики в логе ничего не выдумывает', () => { const b = battlesOf(LOG, '#2PP', NOW); expect(b[0].perf).toBe(null); expect(b[0].bans).toBe(null); });
+  it('дописывает старым матчам, но записанное не портит и дублей не даёт', async () => {
+    const db = d1(); await track(db, '2PP', K1, NOW); await save(db, '2PP', battlesOf(LOG, '#2PP', NOW), NOW); expect((await load(db, '2PP'))[0].perf).toBe(null);
+    const r = battlesOf(rich(), '#2PP', NOW); await save(db, '2PP', r, NOW); let b = await load(db, '2PP'); expect(b).toHaveLength(2); expect(b[0]).toEqual(r[0]);
+    await save(db, '2PP', battlesOf(LOG, '#2PP', NOW), NOW); await save(db, '2PP', r.map((x) => ({ ...x, perf: [9, 9, 9, 9, 9, 9], won: !x.won })), NOW); b = await load(db, '2PP'); expect(b[0]).toEqual(r[0]);
+  });
+  it('старая база после миграции принимает и старый, и новый формат', async () => {
+    const raw = new DatabaseSync(':memory:'); raw.exec(readFileSync('worker/schema.sql', 'utf8').replace(', perf TEXT, bans TEXT', ''));
+    raw.exec("INSERT INTO battles VALUES ('2PP',1,1,1,1,'2,3','4,5,6',1,2,0)"); for (const l of readFileSync('worker/migrate-1.sql', 'utf8').split(';').filter((x) => x.trim())) raw.exec(l);
+    raw.exec("INSERT OR IGNORE INTO battles (tag,t,map,rank,me,allies,foes,won,w,l) VALUES ('2PP',2,1,1,1,'2,3','4,5,6',1,2,0)");
+    expect(raw.prepare('SELECT perf, bans FROM battles').all()).toHaveLength(2);
+  });
+});
 describe('база', () => {
   let db: DB; beforeEach(() => { db = d1(); });
   it('повторный опрос не даёт дублей', async () => { await track(db, '2PP', K1, NOW); expect(await poll(db, get(), '2PP', NOW)).toBe('ok'); expect(await poll(db, get(), '2PP', NOW + 1000)).toBe('fresh'); expect(await poll(db, get(), '2PP', NOW + 2 * LIMITS.minGap)).toBe('ok'); expect(await load(db, '2PP')).toHaveLength(2); });
