@@ -16,6 +16,7 @@ import { forMap } from '../engine/personal.ts';
 import { ForMe, MyStats } from './forme.tsx';
 import { nextMark } from '../engine/marks.ts';
 import { setMark, useMarks } from './marks.ts';
+import { Transfer } from './transfer.tsx';
 import type { Stats } from './history.ts';
 
 const MapSelect = ({ model, v, set }: { model: Model; v: number; set: (n: number) => void }) =>
@@ -139,6 +140,7 @@ export function AccountPage({ model, acc, st, setAcc, trial, setTrial }: { model
       <section class="plist"><h2>{L('Что докупить сильным бойцам', 'What to buy for strong brawlers')}</h2><ul>{up.polish.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section></>}
     <section class="plist"><h2>{L('Бесплатные бойцы сезона', 'Free brawlers this season')}</h2><p class="sub">{trial.size ? L('Они доступны всем в полной прокачке. Если список неверный, поправь.', 'Everyone gets them fully upgraded. Fix the list if it is wrong.') : L('Пока не определены по боям. Отметь их сам по экрану игры.', 'Not detected from battles yet. Mark them from the game screen.')}</p><div class="chips">{[...trial].map((id) => <span key={id}>{nm(id)}</span>)}<button class="act ghost" onClick={() => setShow(!show)}>{show ? L('Готово', 'Done') : L('Изменить', 'Edit')}</button></div>
       {show && <ul class="roster small">{model.ids.map((id) => <li key={id}><button class={trial.has(id) ? 'on' : ''} aria-pressed={trial.has(id)} onClick={() => { const t = new Set(trial); t.has(id) ? t.delete(id) : t.add(id); setTrial(t); store.set('bs-trial', [...t]); }}><Face id={id} /><b>{nm(id)}</b></button></li>)}</ul>}</section>
+    <Transfer />
     <p class="note">{L('Поправки за прокачку и опыт это оценка, они ограничены и показаны в причинах совета.', 'Adjustments for upgrades and experience are estimates. They are capped and shown among the reasons.')}</p></main>;
 }
 export const Stale = ({ model, id }: { model: Model; id: number }) => { const p = stalePatch(model, id); return p ? <p class="note warn">{L(`Баланс от ${new Date(p.date).toLocaleDateString('ru-RU')} изменил бойца, сборка может устареть.`, `The ${new Date(p.date).toLocaleDateString('en-GB')} balance changed this brawler, the build may be outdated.`)}</p> : null; };

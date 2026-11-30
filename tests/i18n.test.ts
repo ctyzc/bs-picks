@@ -25,7 +25,7 @@ describe('перевод', () => {
     for (const l of ['en', 'ru'] as const) { setLang(l); for (const m of maps) for (const self of K.values()) { const b = build({ map: m, mode: m.mode, self, foes, allies }, undefined), t = [b.gadget.text, b.gadget.why, b.star.text, b.star.why, ...b.gears.flatMap((g) => [g.name, g.why])].join(' '); expect(t).not.toMatch(l === 'en' ? CYR : LAT); } }
   });
   it('в интерфейсе нет русского текста мимо перевода', () => {
-    for (const f of ['main', 'draft', 'pages', 'start', 'search', 'parts', 'forme', 'watch']) {
+    for (const f of ['main', 'draft', 'pages', 'start', 'search', 'parts', 'forme', 'watch', 'transfer']) {
       let s = readFileSync(`web/${f}.tsx`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/[ЁёА-я]*йцукен[а-яё]*/g, '');
       // вырезаем вызовы L(...) с учётом вложенных скобок
       for (let i; (i = s.search(/\bL\(/)) >= 0; ) { let d = 0, j = i + 1; do { if (s[j] === '(') d++; else if (s[j] === ')') d--; j++; } while (d > 0 && j < s.length); s = s.slice(0, i) + s.slice(j); }
