@@ -18,11 +18,11 @@ export function availOf(cat: { starPowers: unknown[]; gadgets: unknown[]; hyperC
   const has = (k: number) => known || (s?.[k] ?? 0) > 0;
   return { gadgets: cat?.gadgets.length ?? 0, stars: cat?.starPowers.length ?? 0, hyper: !!cat?.hyperCharges?.length, buffies: [has(0), has(1), has(2)] };
 }
-/** exp — поправка за опыт по победам игрока; пока истории нет, прикидка по кубкам. */
-export function readiness(p: Profile, id: number, trial: Set<number>, av: Avail, exp?: number): Ready {
+/** exp получает прикидку по кубкам и возвращает поправку с учётом побед игрока; без истории остаётся прикидка. */
+export function readiness(p: Profile, id: number, trial: Set<number>, av: Avail, exp?: (pre: number) => number): Ready {
   const b = p.brawlers.find((x) => x.id === BASE + id);
   // бесплатный боец сезона приходит полностью прокачанным
-  if (trial.has(id) && (!b || b.power < RANKED_POWER)) return { playable: true, trial: true, bonus: exp ?? 0, missing: [] };
+  if (trial.has(id) && (!b || b.power < RANKED_POWER)) return { playable: true, trial: true, bonus: exp?.(0) ?? 0, missing: [] };
   if (!b) return { playable: false, trial: false, bonus: 0, missing: [L('боец не открыт', 'not unlocked')] };
   if (b.power < RANKED_POWER) return { playable: false, trial: false, bonus: 0, missing: [L(`сила ${b.power} из ${RANKED_POWER}`, `power ${b.power} of ${RANKED_POWER}`)] };
   let z = 0; const missing: string[] = [];
@@ -35,9 +35,10 @@ export function readiness(p: Profile, id: number, trial: Set<number>, av: Avail,
     const own = [b.buffies.gadget, b.buffies.starPower, b.buffies.hyperCharge].filter((x, k) => x && av.buffies[k]).length;
     if (own < all) { z -= 0.02 * (all - own); missing.push(L(`баффи ${own} из ${all}`, `buffies ${own} of ${all}`)); }
   }
-  // опыт: победы на бойце; без истории кубки, не больше +0.06
-  z += exp ?? (Math.min(0.06, Math.max(0, (b.highestTrophies - 500) / 25000)) - (b.highestTrophies < 300 ? 0.04 : 0));
-  return { playable: true, trial: false, bonus: Math.max(-0.3, Math.min(exp === undefined ? 0.08 : 0.15, z)), missing };
+  // кубки дают не больше +0.06
+  const pre = Math.min(0.06, Math.max(0, (b.highestTrophies - 500) / 25000)) - (b.highestTrophies < 300 ? 0.04 : 0);
+  z += exp ? exp(pre) : pre;
+  return { playable: true, trial: false, bonus: Math.max(exp ? -0.5 : -0.3, Math.min(exp === undefined ? 0.08 : 0.15, z)), missing };
 }
 /** id бойцов, которые у игрока самого на 11 силе. Бесплатные бойцы сезона сюда не входят. */
 export const maxed = (p: Profile | null): Set<number> => new Set((p?.brawlers ?? []).filter((b) => b.power >= RANKED_POWER).map((b) => b.id - BASE));

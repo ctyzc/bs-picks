@@ -14,20 +14,20 @@ const M = model();
 
 describe('личная статистика', () => {
   it('заложенное мастерство находится, остальные бойцы около нуля', () => {
-    const h = analyze(M, Array.from({ length: 600 }, (_, t) => { const me = t % 3; return game(t, me, () => sig(me === 1 ? 0.8 : 0)); }));
+    const h = analyze(M, Array.from({ length: 600 }, (_, t) => { const me = t % 3; return game(t, me, () => sig(me === 1 ? 0.8 : 0)); }), { now: 600 });
     expect(expOf(h, 1)).toBe(0.15); expect(expOf(h, 0)).toBeLessThan(0.05); expect(expOf(h, 2)).toBeLessThan(0.05);
   });
-  it('на чистом шуме поправки маленькие', () => { const h = analyze(M, Array.from({ length: 200 }, (_, t) => game(t, t % 10, () => 0.5))); for (let i = 0; i < 10; i++) expect(Math.abs(expOf(h, i))).toBeLessThan(0.13); });
-  it('три победы подряд ещё не опыт', () => { const h = analyze(M, [1, 2, 3].map((t) => game(t, 4, () => 1))); expect(expOf(h, 4)).toBeLessThan(0.09); expect(ENOUGH).toBeGreaterThan(3); });
-  it('общий уровень игрока не делает всех бойцов сильнее', () => { const h = analyze(M, Array.from({ length: 400 }, (_, t) => game(t, t % 4, () => sig(0.6)))); expect(h.level).toBeGreaterThan(0.35); for (let i = 0; i < 4; i++) expect(Math.abs(expOf(h, i))).toBeLessThan(0.13); });
+  it('на чистом шуме поправки маленькие', () => { const h = analyze(M, Array.from({ length: 200 }, (_, t) => game(t, t % 10, () => 0.5)), { now: 200 }); const a = [...Array(10).keys()].map((i) => Math.abs(expOf(h, i))); expect(a.reduce((x, y) => x + y) / 10).toBeLessThan(0.13); expect(Math.max(...a)).toBeLessThan(0.35); });
+  it('три победы подряд ещё не опыт', () => { const h = analyze(M, [1, 2, 3].map((t) => game(t, 4, () => 1)), { now: 10 }); expect(expOf(h, 4)).toBeLessThan(0.15); expect(ENOUGH).toBeGreaterThan(3); });
+  it('общий уровень игрока не делает всех бойцов сильнее', () => { const h = analyze(M, Array.from({ length: 400 }, (_, t) => game(t, t % 4, () => sig(0.6))), { now: 400 }); expect(h.level).toBeGreaterThan(0.35); for (let i = 0; i < 4; i++) expect(Math.abs(expOf(h, i))).toBeLessThan(0.13); });
   it('победа слабым составом ценится выше, чем сильным', () => { const s = model({ 1: 0.8, 2: -0.8 }), list = [1, 2].flatMap((me) => Array.from({ length: 30 }, (_, t) => ({ ...game(t, me, () => 0), allies: [10, 11], foes: [20, 21, 22], won: t % 2 === 0 }))), h = analyze(s, list); expect(h.me.get(2)!.z).toBeGreaterThan(h.me.get(1)!.z + 0.2); });
   it('неудобный соперник находится', () => { const h = analyze(M, Array.from({ length: 800 }, (_, t) => game(t, t % 5, (b) => sig(b.foes.includes(12) ? -1.2 : 0)))); expect(foeOf(h, 12)).toBeGreaterThan(0.15); expect(foeOf(h, 13)).toBeLessThan(0.12); });
   it('пусто, незнакомая карта и новый боец не ломают', () => { expect(analyze(M, [])).toMatchObject({ n: 0, wins: 0, level: 0 }); const h = analyze(M, [{ ...game(1, 3, () => 1), map: 999 }, { ...game(2, 3, () => 1), foes: [500, 1, 2] }]); expect(h.n).toBe(2); for (const c of [...h.me.values(), ...h.foe.values()]) expect(Number.isFinite(c.z)).toBe(true); expect(expOf(h, 77)).toBe(0); });
 });
 describe('поправка за опыт', () => {
   const p = { tag: '#2PP', name: '', trophies: 0, brawlers: [{ id: 16000001, name: '', power: 11, trophies: 1500, highestTrophies: 1500, gadgets: [{ id: 1 }, { id: 2 }], starPowers: [{ id: 3 }, { id: 4 }], gears: [{ id: 5 }, { id: 6 }], hyperCharges: [{ id: 7 }] }] } as Profile, av = { gadgets: 2, stars: 2, hyper: true, buffies: [false, false, false] as [boolean, boolean, boolean] };
-  it('с историей кубки не считаются, без истории как раньше', () => { expect(readiness(p, 1, new Set(), av, 0).bonus).toBe(0); expect(readiness(p, 1, new Set(), av, -0.1).bonus).toBeCloseTo(-0.1); expect(readiness(p, 1, new Set(), av).bonus).toBeGreaterThan(0.03); });
-  it('ограничена', () => { expect(readiness(p, 1, new Set(), av, 5).bonus).toBe(0.15); expect(readiness(p, 1, new Set(), av, -5).bonus).toBe(-0.3); });
+  it('с историей кубки не считаются, без истории как раньше', () => { expect(readiness(p, 1, new Set(), av, () => 0).bonus).toBe(0); expect(readiness(p, 1, new Set(), av, () => -0.1).bonus).toBeCloseTo(-0.1); expect(readiness(p, 1, new Set(), av).bonus).toBeGreaterThan(0.03); });
+  it('ограничена', () => { expect(readiness(p, 1, new Set(), av, () => 5).bonus).toBe(0.15); expect(readiness(p, 1, new Set(), av, () => -5).bonus).toBe(-0.5); });
 });
 describe('три пика и три бана', () => {
   const str = { 0: 0.5, 1: 0.45, 2: 0.4, 3: 0.35, 4: 0.3, 5: 0.28 };

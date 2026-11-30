@@ -28,7 +28,7 @@ export const modeName = (m: string) => L(MODES_RU[m] ?? m, MODES_EN[m] ?? m);
 /** Название гаджета, пассивки или гиперзаряда: русское из вики, английское из API. */
 export const abilityName = (it: { id: number; name: string }) => (lang === 'ru' ? (abilitiesRu as Record<string, string>)[it.id] : undefined) ?? title(it.name);
 const SEED = new Set(buffiesSeed.ids);
-export const ready = (m: Model, p: Profile, id: number, trial: Set<number>, h?: Hist | null) => readiness(p, id, trial, availOf(catalogOf(m, id), SEED, m.buffies, id), h ? expOf(h, id) : undefined);
+export const ready = (m: Model, p: Profile, id: number, trial: Set<number>, h?: Hist | null) => readiness(p, id, trial, availOf(catalogOf(m, id), SEED, m.buffies, id), h ? (pre) => expOf(h, id, pre) : undefined);
 export const img = (id: number) => `https://cdn.brawlify.com/brawlers/borderless/${16_000_000 + id}.png`;
 export const brawlerEntries = (ids: number[]) => ids.map((id) => entry(id, ...(NAMES[id] ?? [`№${id}`])));
 /** «SPICY DICE» → «Spicy Dice» */

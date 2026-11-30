@@ -1,6 +1,7 @@
 // Личное на карте: три пика и три бана. И личная статистика в аккаунте.
 import { ENOUGH, type Cell, type forMap } from '../engine/personal.ts';
 import { score, type Result } from '../engine/personal.ts';
+import { SKILL, type Skill } from '../engine/skill.ts';
 import { L } from '../engine/i18n.ts';
 import type { Profile } from '../engine/account.ts';
 import { dec, mapName, MAPS, nm, num, pct, plural, pp } from './data.ts';
@@ -25,13 +26,20 @@ export function MyStats({ st, mine }: { st: Stats; mine: Profile }) {
   const s = score(st.results, st.battles);
   return <section class="mystats plist"><h2>{L('Моя статистика', 'My stats')}</h2>
     {!st.on ? <><p>{L('Сервер будет раз в 20 минут читать лог твоих боёв и копить историю, чтобы советы учитывали именно твои победы. Хранятся только твой боец, твои урон, убийства и смерти, составы, баны и исход, теги других игроков не хранятся.', 'The server will read your battle log every 20 minutes and build up history so advice reflects your own wins. Only your brawler, your damage, kills and deaths, the line-ups, bans and the result are kept; other players’ tags are not stored.')}</p><button class="act" disabled={st.busy} onClick={() => void st.enable(mine.tag)}>{st.busy ? L('Включаю…', 'Enabling…') : L('Включить', 'Enable')}</button></>
-      : <><p>{h.n ? <>{L(`${num(h.n)} ${plural(h.n, 'матч', 'матча', 'матчей')}, побед ${num(h.wins)} (${pct(h.wins / h.n)}).`, `${num(h.n)} matches, ${num(h.wins)} wins (${pct(h.wins / h.n)}).`)}{h.n < 20 && ` ${L('Советы учтут твои победы, когда наберётся 20 матчей.', 'Advice will use your wins once there are 20 matches.')}`}</> : L('Боёв пока нет. После первого рангового матча здесь появятся цифры, проверка раз в 20 минут.', 'No battles yet. Figures appear after your first ranked match; checked every 20 minutes.')}</p>
+      : <><p>{h.n ? <>{L(`${num(h.n)} ${plural(h.n, 'матч', 'матча', 'матчей')}, побед ${num(h.wins)} (${pct(h.wins / h.n)}).`, `${num(h.n)} matches, ${num(h.wins)} wins (${pct(h.wins / h.n)}).`)}{` ${L('Советы их учитывают: чем больше матчей на бойце, тем сильнее.', 'Advice uses them: the more matches on a brawler, the stronger the effect.')}`}</> : L('Боёв пока нет. После первого рангового матча здесь появятся цифры, проверка раз в 20 минут.', 'No battles yet. Figures appear after your first ranked match; checked every 20 minutes.')}</p>
         {h.n > 0 && <p class="sub">{L(`Урон, убийства и смерти записаны в ${st.battles.filter((b) => b.perf).length} из ${h.n}. В советах пока не учитываются.`, `Damage, kills and deaths are recorded for ${st.battles.filter((b) => b.perf).length} of ${h.n}. Tips do not use them yet.`)}</p>}
-        {h.n > 0 && <div class="cols"><List t={L('По картам', 'By map')} r={sort(h.map, (c) => c.n).slice(0, 8)} map /><List t={L('По бойцам', 'By brawler')} r={sort(h.me, (c) => c.n).slice(0, 8)} /><List t={L('Против кого тяжело', 'Hard to beat')} r={sort(h.foe, (c) => -c.z, ENOUGH).filter(([, c]) => c.z < 0).slice(0, 6)} hard /><List t={L('Против кого легко', 'Easy to beat')} r={sort(h.foe, (c) => c.z, ENOUGH).filter(([, c]) => c.z > 0).slice(0, 6)} /></div>}
+        {h.n > 0 && <div class="cols"><List t={L('По картам', 'By map')} r={sort(h.map, (c) => c.n).slice(0, 8)} map /><Grades h={h} /><List t={L('Против кого тяжело', 'Hard to beat')} r={sort(h.foe, (c) => -c.z, ENOUGH).filter(([, c]) => c.z < 0).slice(0, 6)} hard /><List t={L('Против кого легко', 'Easy to beat')} r={sort(h.foe, (c) => c.z, ENOUGH).filter(([, c]) => c.z > 0).slice(0, 6)} /></div>}
         <div class="chips"><button class="act ghost" disabled={st.busy} onClick={() => void st.refresh()}>{L('Обновить', 'Refresh')}</button><button class="act ghost" disabled={st.busy || !st.owner} title={st.owner ? undefined : TROUBLE('foreign')!} onClick={() => void st.disable()}>{L('Выключить и удалить историю', 'Turn off and delete history')}</button></div>
         {!st.owner && <p class="note">{TROUBLE('foreign')}</p>}</>}
     {st.trouble && <p class="err" role="alert">{TROUBLE(st.trouble)}</p>}
     <Scores s={s} /></section>;
+}
+const GRADE = (g: Skill['grade']) => ({ good: L('хорошо заходит', 'works well'), plain: L('обычно', 'average'), weak: L('слабо, понижен', 'weak, lowered'), bad: L('не предлагаю', 'not suggested') })[g];
+const rel = (x: number) => `${x >= 1 ? '+' : '−'}${Math.round(Math.abs(x - 1) * 100)}%`;
+/** Бойцы игрока: победы, ожидание по составам, ступень, качество игры против среднего. */
+function Grades({ h }: { h: Stats['all'] }) {
+  const r = [...h.skill].filter(([, s]) => s.n > 0).sort((a, b) => b[1].n - a[1].n || b[1].wins - a[1].wins);
+  return <section class="plist grades"><h2>{L('По бойцам', 'By brawler')}</h2>{r.length ? <ul>{r.map(([id, s]) => <li key={id}><Face id={id} /><span><b>{nm(id)}</b><small>{L(`побед ${s.wins} из ${s.n}, по составам и твоему уровню ждали ${dec(s.exp)}`, `${s.wins} of ${s.n} won, expected ${dec(s.exp)} from line-ups and your level`)}</small>{s.perf && <small>{L(`за раунд: урон ${rel(s.perf.dmg)}, убийства ${rel(s.perf.kills)}, смерти ${rel(s.perf.deaths)} к среднему`, `per round: damage ${rel(s.perf.dmg)}, kills ${rel(s.perf.kills)}, deaths ${rel(s.perf.deaths)} vs average`)}</small>}</span><em class={'g-' + s.grade}>{s.n < SKILL.weakN ? L('мало боёв', 'few') : GRADE(s.grade)}</em></li>)}</ul> : <p class="wait">{L('Пока пусто.', 'Nothing yet.')}</p>}</section>;
 }
 function Scores({ s }: { s: ReturnType<typeof score> }) {
   const any = s.yes.n + s.no.n; if (!any) return null;

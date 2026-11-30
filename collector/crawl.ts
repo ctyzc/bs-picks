@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { get, encTag, counters, RateLimited } from './api.ts';
 import { groupSets, type ApiBattle } from './sets.ts';
 import { Store } from './store.ts';
+import { decode, type RawModel } from '../engine/model.ts';
+import { cleanSums, meter, report } from './skill.ts';
 import { keepBest, pickBatch, type Node } from './queue.ts';
 
 const MINUTES = Number(process.env.COLLECT_MINUTES ?? 20);
@@ -29,14 +31,20 @@ for (const r of ['global', 'RU', 'DE', 'BR', 'US', 'JP', 'KR']) {
   for (const p of lb?.items ?? []) if (!known.has(p.tag)) known.set(p.tag, { r: 0, seen: 0, next: 0 });
 }
 
+// измерение мастерства: сбой здесь не должен мешать сбору
+const skf = `${DATA}/skill.json`;
+const skill = cleanSums((() => { try { return JSON.parse(readFileSync(skf, 'utf8')); } catch { return null; } })());
+const measure = (() => { try { return meter(decode(JSON.parse(readFileSync(`${DATA}/model.json`, 'utf8')) as RawModel)); } catch { return null; } })();
+
 let batch: string[] = [], stop = '';
 async function visit(tag: string) {
   const now = Date.now();
-  const node = known.get(tag)!;
+  const node = known.get(tag)!, before = node.next ? node.next - REVISIT : 0;
   node.next = now + REVISIT;
   const log = await get<{ items: ApiBattle[] }>(`/players/${encTag(tag)}/battlelog`);
   if (!log?.items) return;
   const sets = groupSets(log.items, tag, now);
+  try { measure?.(sets, tag, skill, before); } catch { /* измерение не важнее сбора */ }
   if (!sets.length) node.next = now + 4 * REVISIT;
   for (const s of sets) {
     if (s.rank < MIN_RANK) continue;
@@ -88,6 +96,8 @@ for (const k of new Set([...Object.keys(old), ...Object.keys(trial)])) {
 }
 writeFileSync(tf, JSON.stringify(old));
 console.log(JSON.stringify({ stop: stop || 'время вышло', added: store.added, dup: store.dup, queue: known.size, ...counters, avgMs: Math.round(counters.ms / Math.max(1, counters.ok)) }));
+writeFileSync(skf, JSON.stringify(skill));
+console.log('мастерство:', JSON.stringify(report(skill)));
 if (stop && !store.added) process.exit(1);
 
 writeFileSync(bf, JSON.stringify(seenBuffies));

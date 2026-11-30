@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { dropBad, gradeOf, SKILL, skills, skillZ, tails, winsDist } from '../engine/skill.ts';
+import { analyze, expOf, forMap, isBad, type Battle } from '../engine/personal.ts';
+import { cleanSums, empty, meter, report } from '../collector/skill.ts';
+import type { DraftSet } from '../collector/sets.ts';
+import { sig, type Model } from '../engine/model.ts';
+const DAY = 864e5, NOW = Date.UTC(2026, 10, 30), N = 30, ids = [...Array(N).keys()], z0 = () => new Int8Array(N * N);
+let seed = 11; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; }, gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+const M = { v: 1, built: '', q: 100, ids, n: N, ix: new Map(ids.map((i) => [i, i])), modes: ['gemGrab'], maps: [{ id: 50, name: 'M', mode: 'gemGrab', n: 5000 }], str: [ids.map((i) => 0.5 - i * 0.02)], pick: [ids.map(() => 500)], win: [ids.map(() => 250)], ban: [ids.map(() => 10)], synG: z0(), synM: z0(), matG: z0(), matM: z0(), nVs: new Uint16Array(N * N), nWith: new Uint16Array(N * N), stat: { 1: [3, 3, 30000, 1, 1] }, patches: [{ date: '2026-11-11', name: 'п', brawlers: [9] }], trial: [], info: {} } as unknown as Model;
+const b = (me: number, won: boolean, o: Partial<Battle> = {}): Battle => ({ t: NOW - DAY, map: 50, rank: 15, me, allies: [20, 21], foes: [22, 23, 24], won, w: won ? 2 : 0, l: won ? 0 : 2, ...o });
+const rows = (l: Battle[]) => l.map((x) => ({ b: x, z: 0 })), run = (n: number, wins: number) => Array.from({ length: n }, (_, i) => ({ p: 0.5, won: i < wins }));
+const sk = (l: Battle[], cls?: (i: number) => string) => skills(M, rows(l), 0, NOW, cls);
+describe('оценка бойца', () => {
+  it('точные вероятности', () => { expect(winsDist([0.5, 0.5])).toEqual([0.25, 0.5, 0.25]); expect(tails([0.5, 0.5], 0).low).toBe(0.25); expect(tails([0.9, 0.2], 2).high).toBeCloseTo(0.18); });
+  it('ступени: 0 из 5 не предлагать, 0 из 3 слабый, 2 из 5 обычный, 5 из 5 хороший', () => { expect(gradeOf(run(5, 0))).toBe('bad'); expect(gradeOf(run(3, 0))).toBe('weak'); expect(gradeOf(run(5, 2))).toBe('plain'); expect(gradeOf(run(5, 5))).toBe('good'); expect(gradeOf(run(2, 0))).toBe('plain'); expect(gradeOf([])).toBe('plain'); });
+  it('поражения в безнадёжных составах не клеймо', () => expect(gradeOf(Array.from({ length: 5 }, () => ({ p: 0.3, won: false })))).not.toBe('bad'));
+  it('0 из 5 теперь весит заметно, 0 из 1 почти нет', () => { const z = (n: number) => skillZ(sk(Array.from({ length: n }, () => b(3, false))).get(3)); expect(z(5)).toBeLessThan(-0.17); expect(z(1)).toBeGreaterThan(-0.06); expect(z(200)).toBe(-SKILL.down); });
+  it('прикидка по кубкам уходит плавно', () => { const w = (n: number) => { const l = Array.from({ length: n }, (_, i) => b(3, i % 2 === 0)); return skillZ(sk(l).get(3), 0.06); }; expect(skillZ(undefined, 0.06)).toBe(0.06); expect(w(4)).toBeGreaterThan(w(20)); expect(w(20)).toBeGreaterThan(0); });
+  it('из «не предлагать» выводят победы, но не одна сразу', () => { const l = run(6, 0); expect(gradeOf([...l, { p: 0.5, won: true }])).toBe('bad'); expect(gradeOf([...l, ...run(5, 5)])).not.toBe('bad'); });
+  it('старые неудачи забываются, бои до патча бойца ступень не дают', () => { expect(sk(Array.from({ length: 8 }, () => b(3, false, { t: NOW - 70 * DAY }))).get(3)!.grade).toBe('plain'); const before = Array.from({ length: 8 }, () => b(9, false, { t: Date.UTC(2026, 10, 5) })); expect(sk(before).get(9)!.grade).toBe('plain'); expect(sk(before.map((x) => ({ ...x, me: 8 }))).get(8)!.grade).toBe('bad'); });
+  it('похожие бойцы тянут немного, чужой класс не тянет', () => { const s = sk(Array.from({ length: 12 }, (_, i) => b(1 + (i % 3), false)), (i) => (i < 5 ? 'R' : 'T')), z = skillZ(s.get(4)); expect(z).toBeLessThan(-0.02); expect(z).toBeGreaterThan(-0.12); expect(skillZ(s.get(6))).toBe(0); });
+  it('порядок матчей в базе не важен', () => { const l = [...Array.from({ length: 6 }, (_, i) => b(3, false, { t: NOW - (20 - i) * DAY })), b(3, true, { t: NOW - DAY })]; expect(sk(l)).toEqual(sk([...l].reverse())); });
+  it('качество игры за раунд против среднего, без данных пусто', () => { const s = sk([b(1, true, { perf: [12, 3, 90000, 0, 0, 2] }), b(1, false)]); expect(s.get(1)!.perf).toEqual({ rounds: 2, kills: 2, deaths: 0.5, dmg: 1.5 }); expect(sk([b(1, true)]).get(1)!.perf).toBe(null); expect(sk([b(2, true, { perf: [1, 1, 1, 1, 1, 1] })]).get(2)!.perf).toBe(null); });
+  it('симуляция: на шуме скрыто не больше 6%, слабых скрывает чаще', () => { const share = (t: number, n: number) => { let c = 0; for (let i = 0; i < 3000; i++) if (gradeOf(Array.from({ length: n }, () => ({ p: 0.5, won: rnd() < sig(t) }))) === 'bad') c++; return c / 3000; }; for (const n of [5, 8, 12, 20, 30]) expect(share(0, n)).toBeLessThan(0.06); expect(share(-0.8, 20)).toBeGreaterThan(0.35); });
+  it('прогноз с поправкой точнее, чем без неё, на новых матчах того же игрока', () => { let a = 0, c = 0; for (let i = 0; i < 4000; i++) { const t = gauss() * 0.3, l = Array.from({ length: 10 }, () => b(3, rnd() < sig(t))), y = rnd() < sig(t), p = sig(skillZ(sk(l).get(3))); a -= Math.log(y ? p : 1 - p); c -= Math.log(0.5); } expect(a).toBeLessThan(c); });
+});
+describe('советы с оценкой', () => {
+  const bad = analyze(M, [...Array.from({ length: 7 }, () => b(0, false)), ...Array.from({ length: 8 }, (_, i) => b(5, i % 4 !== 0))], { now: NOW });
+  it('плохой боец уходит из пиков, отметка «мой» возвращает', () => { expect(isBad(bad, 0)).toBe(true); expect(isBad(bad, 0, { 0: 'my' })).toBe(false); expect(isBad(null, 0)).toBe(false); expect(forMap(M, 0, { hist: bad }).picks.map((p) => p.id)).not.toContain(0); expect(forMap(M, 0, { hist: bad, marks: { 0: 'my' } }).picks.map((p) => p.id)).toContain(0); });
+  it('если без плохих выбирать не из кого, они остаются', () => { expect(dropBad([true, true, true], [true, false, false], new Set(), 3)).toEqual([true, true, true]); expect(dropBad([true, true, true], [true, false, false], new Set(), 2)).toEqual([false, true, true]); expect(dropBad([true, true, true], [true, false, false], new Set([1]), 2)).toEqual([true, true, true]); });
+  it('поправка доходит до совета', () => { expect(expOf(bad, 0)).toBeLessThan(-0.1); expect(expOf(bad, 5)).toBeGreaterThan(0); expect(expOf(bad, 15, 0.04)).toBe(0.04); });
+});
+describe('измерение мастерства в сборщике', () => {
+  const mk = (tag: string, me: number, won: boolean, t: number, k = 3): DraftSet => ({ time: t, key: '', mapId: 50, map: 'M', mode: 'gemGrab', rank: 15, a: [], b: [], bansA: [], bansB: [], winsA: won ? 2 : 0, winsB: won ? 0 : 2, tags: [tag, 'b', 'c', 'd', 'e', 'f'], ranks: [], players: [me, 20, 21, 22, 23, 24].map((id) => ({ id, kills: k, deaths: 3, dmg: 30000, heal: 0, taken: 0, rounds: 1 })) });
+  const flat = { ...M, str: [ids.map(() => 0)] } as Model;
+  const world = (sd: number, players: number) => { const a = empty(), f = meter(flat); for (let i = 0; i < players; i++) { const t = [1, 2].map(() => gauss() * sd), lvl = gauss() * 0.3; f(Array.from({ length: 8 }, (_, k) => mk('me', 1 + (k % 2), rnd() < sig(t[k % 2] + lvl), k + 1)), 'me', a); } return report(a); };
+  it('находит заложенный разброс, общий уровень игрока за него не принимает', () => { const r = world(0.5, 12000); expect(r.sd).toBeGreaterThan(0.38); expect(r.sd).toBeLessThan(0.6); expect(Math.abs(world(0, 12000).varSkill)).toBeLessThan(0.06); });
+  it('повторный визит не считает те же пары', () => { const a = empty(), f = meter(flat), l = [1, 2, 3].map((t) => mk('me', 1, true, t)); f(l, 'me', a); const n = a.s1[0]; expect(n).toBe(3); f(l, 'me', a, 3); expect(a.s1[0]).toBe(3); f([...l, mk('me', 1, true, 4)], 'me', a, 3); expect(a.s1[0]).toBe(6); });
+  it('в суммах только числа, испорченный файл не ломает', () => { const a = empty(); meter(flat)([mk('#TAG', 1, true, 1), mk('#TAG', 1, false, 2)], '#TAG', a); expect(JSON.stringify(a)).not.toContain('TAG'); for (const x of [null, 5, {}, { s0: ['a'] }]) expect(cleanSums(x)).toEqual(empty()); expect(report(empty()).K).toBe(null); });
+  it('чужой лог, неизвестная карта и боец пропускаются', () => { const a = empty(); meter(flat)([mk('x', 1, true, 1), { ...mk('me', 1, true, 2), mapId: 9 }, mk('me', 99, true, 3)], 'me', a); expect(a).toEqual(empty()); });
+});
