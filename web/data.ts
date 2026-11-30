@@ -5,6 +5,7 @@ import buffiesSeed from '../knowledge/buffies.json';
 import mapsJson from '../knowledge/maps.json';
 import { MAPS_RU, MODES_RU, NAMES } from '../knowledge/names.ts';
 import { L, lang } from '../engine/i18n.ts';
+import { expOf, type Hist } from '../engine/personal.ts';
 import { availOf, readiness, type Profile } from '../engine/account.ts';
 import { parseKnowledge, type GameMap } from '../engine/knowledge.ts';
 import { entry } from '../engine/search-text.ts';
@@ -27,7 +28,7 @@ export const modeName = (m: string) => L(MODES_RU[m] ?? m, MODES_EN[m] ?? m);
 /** Название гаджета, пассивки или гиперзаряда: русское из вики, английское из API. */
 export const abilityName = (it: { id: number; name: string }) => (lang === 'ru' ? (abilitiesRu as Record<string, string>)[it.id] : undefined) ?? title(it.name);
 const SEED = new Set(buffiesSeed.ids);
-export const ready = (m: Model, p: Profile, id: number, trial: Set<number>) => readiness(p, id, trial, availOf(catalogOf(m, id), SEED, m.buffies, id));
+export const ready = (m: Model, p: Profile, id: number, trial: Set<number>, h?: Hist | null) => readiness(p, id, trial, availOf(catalogOf(m, id), SEED, m.buffies, id), h ? expOf(h, id) : undefined);
 export const img = (id: number) => `https://cdn.brawlify.com/brawlers/borderless/${16_000_000 + id}.png`;
 export const brawlerEntries = (ids: number[]) => ids.map((id) => entry(id, ...(NAMES[id] ?? [`№${id}`])));
 /** «SPICY DICE» → «Spicy Dice» */

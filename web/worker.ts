@@ -1,14 +1,14 @@
 import { decode, sig, viewFor, type MapView, type Model, type RawModel } from '../engine/model.ts';
-import { enemyThreats, outlook, suggest, suggestBans, turn, type Draft } from '../engine/draft.ts';
+import { adviceRank, enemyThreats, outlook, suggest, suggestBans, turn, type Draft } from '../engine/draft.ts';
 let model: Model | null = null;
 const views = new Map<number, MapView>();
-export interface Ask { id: number; map: number; phase: 'ban' | 'pick'; d: Omit<Draft, 'allowed' | 'bonus'>; allowed: boolean[] | null; bonus: number[] | null; nextAllowed: boolean[] | null; nextBonus: number[] | null }
+export interface Ask { id: number; map: number; phase: 'ban' | 'pick'; d: Omit<Draft, 'allowed' | 'bonus'>; allowed: boolean[] | null; bonus: number[] | null; nextAllowed: boolean[] | null; nextBonus: number[] | null; foe: number[] | null; check: number | null }
 onmessage = (e: MessageEvent<{ model: RawModel } | Ask>) => {
   if ('model' in e.data) { model = decode(e.data.model); views.clear(); return; }
   if (!model) return;
   const q = e.data, t0 = performance.now();
   let v = views.get(q.map); if (!v) views.set(q.map, (v = viewFor(model, q.map)));
-  const wrap = (al: boolean[] | null, bo: number[] | null): Draft => ({ ...q.d, allowed: al ? (i) => al[i] : undefined, bonus: bo ? (i) => bo[i] : undefined });
+  const wrap = (al: boolean[] | null, bo: number[] | null): Draft => ({ ...q.d, allowed: al ? (i) => al[i] : undefined, bonus: bo ? (i) => bo[i] : undefined, foe: q.foe ? (i) => q.foe![i] : undefined });
   const d = wrap(q.allowed, q.bonus), t = turn(q.d);
   const res: Record<string, unknown> = { id: q.id, win: sig(outlook(v, d)), turn: t };
   if (q.phase === 'ban') res.bans = suggestBans(v, d);
@@ -17,6 +17,7 @@ onmessage = (e: MessageEvent<{ model: RawModel } | Ask>) => {
     res.threats = enemyThreats(v, d);
     if (q.d.us.length < 3) res.next = suggest(v, wrap(q.nextAllowed, q.nextBonus), 20).slice(0, 4);
   }
+  if (q.check !== null) res.rank = adviceRank(v, wrap(q.allowed, q.bonus), q.check);
   res.ms = Math.round(performance.now() - t0);
   postMessage(res);
 };

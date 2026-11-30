@@ -11,10 +11,13 @@ import { Face, Icon, MapBoard } from './parts.tsx';
 import { BrawlerSearch } from './search.tsx';
 import { CoinScreen, MapSearch } from './start.tsx';
 import { Stale } from './pages.tsx';
-import { blocked, nextSlot, shareUrl, stage, store, useDraft, type DraftState, type Slot } from './state.ts';
+import { blocked, nextSlot, pack, shareUrl, stage, store, useDraft, type DraftState, type Slot } from './state.ts';
 import type { Ask } from './worker.ts';
+import { foeOf, forMap, upsert, type MyBan } from '../engine/personal.ts';
+import { ForMe, Outcome } from './forme.tsx';
+import type { Stats } from './history.ts';
 
-interface Res { id: number; win: number; turn: string | null; bans?: BanAdvice[]; picks?: Advice[]; threats?: Advice[]; next?: Advice[]; ms: number }
+interface Res { id: number; win: number; turn: string | null; bans?: BanAdvice[]; picks?: Advice[]; threats?: Advice[]; next?: Advice[]; rank?: number; ms: number }
 export interface Accounts { mine: Profile | null; mates: (Profile | null)[] }
 function useEngine(model: Model, rawModel: unknown, ask: Omit<Ask, 'id'> | null): Res | null {
   const w = useRef<Worker | null>(null), n = useRef(0), [res, set] = useState<Res | null>(null);
@@ -30,23 +33,23 @@ function useEngine(model: Model, rawModel: unknown, ask: Omit<Ask, 'id'> | null)
 }
 
 type Dispatch = ReturnType<typeof useDraft>[1];
-export function DraftPage({ model, raw, acc, trial, openAccount }: { model: Model; raw: unknown; acc: Accounts; trial: Set<number>; openAccount: (() => void) | null }) {
+export function DraftPage({ model, raw, acc, trial, st: stats, openAccount }: { model: Model; raw: unknown; acc: Accounts; trial: Set<number>; st: Stats; openAccount: (() => void) | null }) {
   const [s, act] = useDraft();
   const [auto, setAuto] = useState(() => store.get('bs-auto', true)), [copied, setCopied] = useState(false), [view, setView] = useState<'tips' | 'all'>('tips'), [q, setQ] = useState('');
   const map = MAPS.find((m) => m.id === s.map) ?? null, mi = map ? model.maps.findIndex((m) => m.id === map.id) : -1;
   const st = stage(s), slot = nextSlot(s), block = useMemo(() => blocked(s, slot), [s]);
   const prof = (i: number | null): Profile | null => (i === null ? null : s.me === i ? acc.mine : acc.mates[[0, 1, 2].filter((x) => x !== s.me).indexOf(i)] ?? null);
   const limits = (i: number | null) => {
-    const p = prof(i); if (!p) return { allowed: null, bonus: null };
-    const r = model.ids.map((id) => ready(model, p, id, trial));
+    const p = i === null && st === 'ban' && s.me === null ? acc.mine : prof(i); if (!p) return { allowed: null, bonus: null };
+    const h = p === acc.mine ? stats.hist : null, r = model.ids.map((id) => ready(model, p, id, trial, h));
     return { allowed: r.map((x) => x.playable), bonus: r.map((x) => x.bonus) };
   };
   const idx = (a: (number | null)[]) => [...new Set(a)].filter((x): x is number => x !== null).map((x) => model.ix.get(x)).filter((x): x is number => x !== undefined);
   const ask = useMemo<Omit<Ask, 'id'> | null>(() => {
     if (!map || mi < 0) return null;
-    const free = s.us.indexOf(null), L = limits(st === 'ban' ? s.me : slot?.kind === 'us' ? slot.i : null), N = limits(free < 0 ? null : free);
-    return { map: mi, phase: st === 'ban' ? 'ban' : 'pick', d: { first: s.first, us: idx(s.us), them: idx(s.them), bans: idx(s.bans) }, allowed: L.allowed, bonus: L.bonus, nextAllowed: N.allowed, nextBonus: N.bonus };
-  }, [s, map, mi, acc, trial, model]);
+    const free = s.us.indexOf(null), done = st === 'done' && s.me !== null, L = limits(st === 'ban' ? s.me : done ? s.me : slot?.kind === 'us' ? slot.i : null), N = limits(free < 0 ? null : free);
+    return { map: mi, phase: st === 'ban' ? 'ban' : 'pick', d: { first: s.first, us: idx(s.us), them: idx(s.them), bans: idx(s.bans) }, allowed: L.allowed, bonus: L.bonus, nextAllowed: N.allowed, nextBonus: N.bonus, foe: stats.hist ? model.ids.map((id) => foeOf(stats.hist!, id)) : null, check: done ? s.me : null };
+  }, [s, map, mi, acc, trial, model, stats.hist]);
   const res = useEngine(model, raw, ask);
   const all = useMemo(() => brawlerEntries(model.ids), [model]);
   const entries = useMemo(() => all.filter((e) => !block.has(e.key)), [all, block]);
@@ -55,7 +58,13 @@ export function DraftPage({ model, raw, acc, trial, openAccount }: { model: Mode
   useEffect(() => setView('tips'), [st, slot?.kind]);
   if (!map) return <MapSearch model={model} s={s} act={act} />;
   if (!s.coin) return <CoinScreen map={map} act={act} />;
-  const tips = (foeBan ? [] : res?.bans ?? res?.picks ?? res?.threats ?? []).map((a) => model.ids[a.i]);
+  // личные пики и баны на карте: свои первые три бана сверху, остальные советы ниже
+  const fm = useMemo(() => (st === 'ban' && mi >= 0 && !foeBan && slot ? forMap(model, mi, { ready: acc.mine ? (id) => ready(model, acc.mine!, id, trial, stats.hist) : undefined, hist: stats.hist, d: { first: s.first, us: [], them: [], bans: idx(s.bans) } }) : null), [st, mi, model, s.bans, s.first, slot, foeBan, acc.mine, trial, stats.hist]);
+  // законченный драфт запоминаем, чтобы отметить исход
+  const key = st === 'done' && s.me !== null ? pack(s) : null;
+  useEffect(() => { const rank = res?.rank; if (key && res && rank !== undefined) stats.setResults((l) => upsert(l, { k: key, t: Date.now(), map: s.map!, me: s.us[s.me!]!, us: s.us as number[], them: s.them as number[], win: res.win, advised: rank >= 0 && rank < 5, won: null })); }, [key, res]);
+  const rest = res?.bans?.filter((b) => b.threat > 0 && !block.has(model.ids[b.i]) && !fm?.bans.some((x) => x.i === b.i)) ?? [];
+  const tips: number[] = foeBan ? [] : fm ? [...fm.bans.map((b: MyBan) => b.id), ...rest.map((b) => model.ids[b.i])] : (res?.bans ?? res?.picks ?? res?.threats ?? []).map((a) => model.ids[a.i]);
   const put = (id: number) => act({ t: 'put', id });
   const mine = s.me !== null ? s.us[s.me] : null, myTurn = slot?.kind === 'us' && slot.i === s.me;
   const heading = slot?.kind === 'ban' ? (slot.i < 3 ? L(`Наш бан ${slot.i + 1} из 3`, `Our ban ${slot.i + 1} of 3`) : L(`Бан соперника ${slot.i - 2} из 3`, `Enemy ban ${slot.i - 2} of 3`)) : st === 'ban' ? L('Баны расставлены', 'Bans are set') : slot?.kind === 'us' ? (myTurn ? L('Твой пик', 'Your pick') : s.me === null ? L('Наш пик', 'Our pick') : L('Пик тиммейта', 'Teammate pick')) : slot?.kind === 'them' ? L('Пик соперника', 'Enemy pick') : L('Драфт готов', 'Draft complete');
@@ -89,12 +98,13 @@ export function DraftPage({ model, raw, acc, trial, openAccount }: { model: Mode
           {st === 'pick' && myTurn && !acc.mine && openAccount && <button class="act ghost" onClick={openAccount}>{L('Учесть мою прокачку', 'Use my account')}</button>}
           {st !== 'done' && !foeBan && slot && <div class="tabs" role="tablist"><button role="tab" aria-selected={view === 'tips'} class={view === 'tips' ? 'on' : ''} onClick={() => setView('tips')}>{L('Советы', 'Tips')}</button><button role="tab" aria-selected={view === 'all'} class={view === 'all' ? 'on' : ''} onClick={() => setView('all')}>{L('Все бойцы', 'All brawlers')}</button></div>}
           {st === 'ban' && (foeBan || !slot) && <button class="act next" onClick={() => act({ t: 'stage', v: 'pick' })}>{L('К пикам', 'Go to picks')}</button>}</header>
+        {fm && view === 'tips' && st === 'ban' && <><ForMe data={fm} personal={!!acc.mine} onBan={put} /><p class="sub">{L('Ещё кандидаты на бан:', 'More ban candidates:')}</p></>}
         {foeBan && <p class="sub">{L('Впиши, кого забанил соперник. Их баны видны в игре после ваших.', 'Enter the enemy bans. The game shows them after yours.')}</p>}
-        {st === 'done' ? <Summary model={model} map={map} s={s} act={act} acc={acc} />
+        {st === 'done' ? <Summary model={model} map={map} s={s} act={act} acc={acc} st={stats} />
           : st === 'ban' && !slot ? <p class="sub">{L('Чтобы поменять бан, нажми на портрет.', 'Tap a portrait to change a ban.')}</p>
           : showGrid ? <ul class="grid">{gridIds.map((id) => { const no = lack(id); return <li key={id}><button class={no ? 'no' : ''} title={no ?? nm(id)} onClick={() => put(id)}><Face id={id} /><small>{nm(id)}</small></button></li>; })}</ul>
           : !res ? <p class="wait">{L('Считаю…', 'Thinking…')}</p>
-          : res.bans ? <ol class="recs">{res.bans.filter((b) => b.threat > 0 && !block.has(model.ids[b.i])).slice(0, 8).map((b, k) => <BanRow key={b.i} k={k} b={b} id={model.ids[b.i]} onClick={() => put(model.ids[b.i])} />)}</ol>
+          : res.bans ? <ol class="recs">{rest.slice(0, fm ? 5 : 8).map((b, k) => <BanRow key={b.i} k={k + (fm?.bans.length ?? 0)} b={b} id={model.ids[b.i]} onClick={() => put(model.ids[b.i])} />)}</ol>
           : res.picks ? <ol class="recs">{res.picks.slice(0, 8).map((a, k) => <PickRow key={a.i} k={k} a={a} model={model} s={s} map={map} build={myTurn} prof={myTurn ? acc.mine : null} onClick={() => put(model.ids[a.i])} />)}</ol>
           : res.threats ? <>
               {res.next && res.next.length > 0 && <p class="ready">{L('Готовь', 'Get ready')}: {res.next.map((a) => nm(model.ids[a.i])).join(', ')}</p>}
@@ -187,12 +197,12 @@ function plan(map: GameMap, us: number[]): string {
     default: return L(`${m} держит зону, ${rest} встречают врага на подходе, не заходя в зону втроём.`, `${m} holds the zone, ${rest} meet the enemy outside it. Never stack all three inside.`);
   }
 }
-function Summary({ model, map, s, act, acc }: { model: Model; map: GameMap; s: DraftState; act: Dispatch; acc: Accounts }) {
+function Summary({ model, map, s, act, acc, st }: { model: Model; map: GameMap; s: DraftState; act: Dispatch; acc: Accounts; st: Stats }) {
   const us = s.us as number[], them = s.them as number[], mi = model.modes.indexOf(map.mode), n = model.n;
   const mat = (i: number, j: number) => { const a = model.ix.get(i), b = model.ix.get(j); if (a === undefined || b === undefined) return 0; const k = a < b ? a * n + b : b * n + a, v = (model.matG[k] + model.matM[mi * n * n + k]) / model.q; return a < b ? v : -v; };
   if (s.me === null) return <div class="summary"><p class="plan">{plan(map, us)}</p><WhoMe s={s} act={act} /><p class="note">{L('Отметь своего бойца, и я покажу твою сборку.', 'Mark your brawler to see your build.')}</p></div>;
   const id = us[s.me], b = myBuild(model, map, s, id, acc.mine), v = them.map((t) => [t, mat(id, t)] as const).sort((x, y) => y[1] - x[1]), hunt = v[0], fear = v[2];
-  return <div class="summary"><p class="plan">{plan(map, us)}</p>
+  return <div class="summary"><p class="plan">{plan(map, us)}</p><Outcome st={st} k={pack(s)} />
     {!b && <p class="note">{L('Боец новый, сборки для него пока нет.', 'New brawler, there is no build for it yet.')}</p>}
     {b && <Stale model={model} id={id} />}
     {b && <article class="kit mine"><Face id={id} /><div><h3>{L('Твоя сборка', 'Your build')}: {nm(id)}</h3>

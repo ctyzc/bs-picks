@@ -1,0 +1,46 @@
+// Личное на карте: три пика и три бана. И личная статистика в аккаунте.
+import { ENOUGH, type Cell, type forMap } from '../engine/personal.ts';
+import { score, type Result } from '../engine/personal.ts';
+import { L } from '../engine/i18n.ts';
+import type { Profile } from '../engine/account.ts';
+import { dec, mapName, MAPS, nm, num, pct, plural, pp } from './data.ts';
+import { Face } from './parts.tsx';
+import type { Stats, Trouble } from './history.ts';
+
+const MAPS_NAME = (id: number) => { const m = MAPS.find((x) => x.id === id); return m ? mapName(m.name) : `№${id}`; };
+const rec = (c: Cell) => L(`${c.wins} из ${c.n}`, `${c.wins} of ${c.n}`);
+export function ForMe({ data, personal, onBan, onOpen }: { data: ReturnType<typeof forMap>; personal: boolean; onBan?: (id: number) => void; onOpen?: (id: number) => void }) {
+  const Row = ({ id, onClick, why }: { id: number; onClick?: () => void; why: preact.ComponentChildren }) => <li><button class="fm" onClick={onClick} disabled={!onClick}><Face id={id} /><span><b>{nm(id)}</b><small>{why}</small></span></button></li>;
+  return <section class="forme" aria-label={L('Пики и баны на карте', 'Picks and bans on this map')}>
+    <div class="fp"><h3>{personal ? L('Тебе легче победить', 'Easiest wins for you') : L('Сильнее всего здесь', 'Strongest here')}</h3>{data.picks.length ? <ol>{data.picks.map((p) => <Row key={p.id} id={p.id} onClick={onOpen && (() => onOpen(p.id))} why={<>{pp(p.map)} {L('на карте', 'on this map')}{Math.abs(p.acc) >= 0.01 && <>, {pp(p.acc)} {L('прокачка и опыт', 'upgrades and experience')}</>}{p.own && p.own.n >= ENOUGH && <>, {L('твои победы', 'your wins')} {rec(p.own)}</>}</>} />)}</ol> : <p class="wait">{L('Пока некого советовать: мало боёв или нет доступных бойцов.', 'Nothing to suggest yet: few battles or no available brawlers.')}</p>}</div>
+    <div class="fb"><h3>{L('Лучше забанить', 'Better to ban')}</h3>{data.bans.length ? <ol>{data.bans.map((b) => <Row key={b.id} id={b.id} onClick={onBan ? () => onBan(b.id) : onOpen && (() => onOpen(b.id))} why={<>{L('сильнее обычного на', 'above average by')} {dec(Math.abs((1 / (1 + Math.exp(-b.threat)) - 0.5) * 100))}%{b.hard && <>, {L('мало хороших ответов', 'few good answers')}</>}{b.vs && b.vs.n >= ENOUGH && b.vs.z < 0 && <>, {L('твои победы против', 'your wins against')}: {rec(b.vs)}</>}</>} />)}</ol> : <p class="wait">{L('Явно опасных нет.', 'No clear threats.')}</p>}</div>
+  </section>;
+}
+const TROUBLE = (t: Trouble): string | null => t === 'full' ? L('Мест для истории сейчас нет: сервер ведёт не больше 100 аккаунтов.', 'No room right now: the server tracks at most 100 accounts.') : t === 'off' ? L('Сервер статистики сейчас не работает. Остальное на сайте работает.', 'The stats server is not working right now. The rest of the site is.') : t === 'foreign' ? L('Эту историю завёл другой браузер, удалить её можно только оттуда. Без визитов она сама удалится через 30 дней.', 'Another browser started this history, only it can delete it. Without visits it is removed in 30 days.') : t === 'net' ? L('Нет связи с сервером статистики.', 'Cannot reach the stats server.') : null;
+const few = (c: Cell) => c.n < ENOUGH;
+const sort = (m: Map<number, Cell>, by: (a: Cell) => number, min = 1) => [...m].filter(([, c]) => c.n >= min).sort((a, b) => by(b[1]) - by(a[1]));
+export function MyStats({ st, mine }: { st: Stats; mine: Profile }) {
+  const h = st.all;
+  const List = ({ t, r, map, hard }: { t: string; r: [number, Cell][]; map?: boolean; hard?: boolean }) => <section class="plist"><h2>{t}</h2>{r.length ? <ul>{r.map(([id, c]) => <li key={id}><button class="row" disabled>{!map && <Face id={id} />}<b>{map ? MAPS_NAME(id) : nm(id)}</b><span class={hard || c.z < 0 ? 'bad' : 'good'}>{pct(c.wins / c.n)}</span><small>{few(c) ? L('мало боёв', 'few') : L(`${num(c.n)} матчей`, `${num(c.n)}`)}</small></button></li>)}</ul> : <p class="wait">{L('Пока мало боёв.', 'Not enough battles yet.')}</p>}</section>;
+  const s = score(st.results, st.battles);
+  return <section class="mystats plist"><h2>{L('Моя статистика', 'My stats')}</h2>
+    {!st.on ? <><p>{L('Сервер будет раз в 20 минут читать лог твоих боёв и копить историю, чтобы советы учитывали именно твои победы. Хранятся только твой боец, составы и исход, теги других игроков не хранятся.', 'The server will read your battle log every 20 minutes and build up history so advice reflects your own wins. Only your brawler, the line-ups and the result are kept; other players’ tags are not stored.')}</p><button class="act" disabled={st.busy} onClick={() => void st.enable(mine.tag)}>{st.busy ? L('Включаю…', 'Enabling…') : L('Включить', 'Enable')}</button></>
+      : <><p>{h.n ? <>{L(`${num(h.n)} ${plural(h.n, 'матч', 'матча', 'матчей')}, побед ${num(h.wins)} (${pct(h.wins / h.n)}).`, `${num(h.n)} matches, ${num(h.wins)} wins (${pct(h.wins / h.n)}).`)}{h.n < 20 && ` ${L('Советы учтут твои победы, когда наберётся 20 матчей.', 'Advice will use your wins once there are 20 matches.')}`}</> : L('Боёв пока нет. После первого рангового матча здесь появятся цифры, проверка раз в 20 минут.', 'No battles yet. Figures appear after your first ranked match; checked every 20 minutes.')}</p>
+        {h.n > 0 && <div class="cols"><List t={L('По картам', 'By map')} r={sort(h.map, (c) => c.n).slice(0, 8)} map /><List t={L('По бойцам', 'By brawler')} r={sort(h.me, (c) => c.n).slice(0, 8)} /><List t={L('Против кого тяжело', 'Hard to beat')} r={sort(h.foe, (c) => -c.z, ENOUGH).filter(([, c]) => c.z < 0).slice(0, 6)} hard /><List t={L('Против кого легко', 'Easy to beat')} r={sort(h.foe, (c) => c.z, ENOUGH).filter(([, c]) => c.z > 0).slice(0, 6)} /></div>}
+        <div class="chips"><button class="act ghost" disabled={st.busy} onClick={() => void st.refresh()}>{L('Обновить', 'Refresh')}</button><button class="act ghost" disabled={st.busy || !st.owner} title={st.owner ? undefined : TROUBLE('foreign')!} onClick={() => void st.disable()}>{L('Выключить и удалить историю', 'Turn off and delete history')}</button></div>
+        {!st.owner && <p class="note">{TROUBLE('foreign')}</p>}</>}
+    {st.trouble && <p class="err" role="alert">{TROUBLE(st.trouble)}</p>}
+    <Scores s={s} /></section>;
+}
+function Scores({ s }: { s: ReturnType<typeof score> }) {
+  const any = s.yes.n + s.no.n; if (!any) return null;
+  const line = (t: string, x: { n: number; wins: number; said: number }, said: boolean) => x.n > 0 && <li><b>{t}</b><span>{L(`побед ${x.wins} из ${x.n}`, `${x.wins} of ${x.n} won`)} ({pct(x.wins / x.n)})</span>{said && <small>{L('модель обещала', 'model expected')} {dec(x.said)}</small>}</li>;
+  return <section class="scores"><h3>{L('С советами и без', 'With advice and without')}</h3><ul>{line(L('взял бойца из первых пяти советов', 'picked from the top five tips'), s.yes, true)}{line(L('выбрал сам, без совета', 'picked your own'), s.no, true)}{line(L('матчи без сайта', 'matches without the site'), s.off, false)}</ul>{any < 20 && <p class="note">{L('Пока мало матчей, чтобы делать выводы.', 'Too few matches to conclude anything yet.')}</p>}</section>;
+}
+export type { Result };
+/** После драфта: чем закончился матч. */
+export function Outcome({ st, k }: { st: Stats; k: string }) {
+  const r = st.results.find((x) => x.k === k); if (!r) return null;
+  const mark = (won: boolean | null) => st.setResults((l) => l.map((x) => (x.k === k ? { ...x, won, by: won === null ? undefined : ('me' as const) } : x)));
+  return <section class="outcome" aria-live="polite">{r.won === null ? <><span>{L('Как закончился матч?', 'How did the match end?')}</span><button class="act win" onClick={() => mark(true)}>{L('Победа', 'Win')}</button><button class="act ghost lose" onClick={() => mark(false)}>{L('Поражение', 'Loss')}</button>{st.on && <small>{L('Или отметится сам, когда бой появится в логе.', 'Or it is marked by itself once the battle shows in your log.')}</small>}</> : <><b class={r.won ? 'good' : 'bad'}>{r.won ? L('Победа', 'Win') : L('Поражение', 'Loss')}</b><span>{r.by === 'log' ? L('бой нашёлся в логе', 'found in your battle log') : L('отмечено', 'marked')}</span><button class="act ghost" onClick={() => mark(null)}>{L('Изменить', 'Change')}</button></>}</section>;
+}

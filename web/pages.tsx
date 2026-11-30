@@ -12,6 +12,9 @@ import { MapPicker } from './start.tsx';
 import { API } from './config.ts';
 import { store } from './state.ts';
 import type { Accounts } from './draft.tsx';
+import { forMap } from '../engine/personal.ts';
+import { ForMe, MyStats } from './forme.tsx';
+import type { Stats } from './history.ts';
 
 const MapSelect = ({ model, v, set }: { model: Model; v: number; set: (n: number) => void }) =>
   <select value={v} onChange={(e) => set(+e.currentTarget.value)} aria-label={L('Карта', 'Map')}>{[...new Set(MAPS.map((m) => m.mode))].map((mode) => <optgroup key={mode} label={modeName(mode)}>{seasonMaps(model).filter((m) => m.mode === mode).map((m) => <option key={m.id} value={model.maps.findIndex((x) => x.id === m.id)}>{mapName(m.name)}</option>)}</optgroup>)}</select>;
@@ -25,7 +28,7 @@ export function tiers(model: Model, mi: number) {
 }
 /** Карта меты и место прокрутки живут выше вкладок, чтобы возврат со страницы бойца попадал туда же. */
 export interface MetaPlace { mi: number | null; y: number }
-export function MetaPage({ model, mine, place, setPlace, open }: { model: Model; mine: Profile | null; place: MetaPlace; setPlace: (p: MetaPlace) => void; open: (id: number, mi: number) => void }) {
+export function MetaPage({ model, mine, trial, st, place, setPlace, open }: { model: Model; mine: Profile | null; trial: Set<number>; st: Stats; place: MetaPlace; setPlace: (p: MetaPlace) => void; open: (id: number, mi: number) => void }) {
   const { mi } = place, set = (n: number | null) => setPlace({ mi: n, y: 0 }), [first, setFirst] = useState('');
   useLayoutEffect(() => { if (place.y) scrollTo(0, place.y); }, []);
   const maps = useMemo(() => seasonMaps(model), [model]);
@@ -42,13 +45,14 @@ export function MetaPage({ model, mine, place, setPlace, open }: { model: Model;
   }, [mi]);
   const own = useMemo(() => maxed(mine), [mine]);
   const rows = useMemo(() => (mi === null ? [] : tiers(model, mi)), [model, mi]);
+  const fm = useMemo(() => (mi === null ? null : forMap(model, mi, { ready: mine ? (id) => ready(model, mine, id, trial, st.hist) : undefined, hist: st.hist })), [model, mi, mine, trial, st.hist]);
   if (mi === null) return <MapPicker maps={maps} initial={first} onPick={(m) => { setFirst(''); set(model.maps.findIndex((x) => x.id === m.id)); scrollTo(0, 0); }} />;
   const cut: [string, number, string][] = [['S', 0.54, L('сильнейшие', 'strongest')], ['A', 0.52, L('сильные', 'strong')], ['B', 0.5, L('выше среднего', 'above average')], ['C', 0.48, L('ниже среднего', 'below average')], ['D', 0, L('слабые', 'weak')]];
   const go = (id: number) => { setPlace({ mi, y: scrollY }); open(id, mi); };
   const cls = (id: number) => 'tile' + (own.has(id) ? ' own' : ''), tip = (id: number, s = '') => (own.has(id) ? L('11 сила', 'Power 11') + (s && `, ${s}`) : s) || undefined;
   const ok = rows.filter((r) => r.n >= 30), few = rows.filter((r) => r.n < 30), map = MAPS.find((m) => m.id === model.maps[mi].id);
   return <main class="page meta"><header class="top"><div><h1>{L('Мета по картам', 'Meta by map')}</h1><p>{lang === 'ru' ? `${num(model.maps[mi].n)} ${plural(model.maps[mi].n, 'драфт', 'драфта', 'драфтов')} на карте. Процент: шанс взять матч при прочих равных.` : `${num(model.maps[mi].n)} drafts on this map. The percentage is the chance to win the match, all else equal.`}</p>{own.size > 0 && <p class="legend"><Face id={[...own][0]} size={24} />{L('В рамке твои бойцы 11 силы', 'Framed: your Power 11 brawlers')}</p>}</div>{map && <button class="picked inline" title={L('Выбрать другую карту', 'Choose another map')} onClick={() => back()}><span class="thumb"><img src={mapImg(map.id)} alt="" draggable={false} /></span><b>{mapName(map.name)}</b><Icon d="M10 3a7 7 0 1 0 4.3 12.5l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" /></button>}</header>
-    <div class="metagrid">{map && <aside><MapBoard map={map} /></aside>}<div>{cut.map(([t, lo, name], k) => { const r = ok.filter((x) => x.win >= lo && (k === 0 || x.win < cut[k - 1][1])); return r.length ? <section key={t} class={'tier t' + t}><h2>{t}<small>{name}</small></h2><ul>{r.map((x) => <li key={x.id}><button class={cls(x.id)} title={tip(x.id, L(`${num(x.n)} пиков, побед ${pct(x.wr)}, банов ${num(x.ban)}`, `${num(x.n)} picks, ${pct(x.wr)} wins, ${num(x.ban)} bans`))} onClick={() => go(x.id)}><Face id={x.id} /><b>{nm(x.id)}</b><span>{dec(x.win * 100)}%<Trend v={trendOf(model, x.i, mi)} /></span><small>{num(x.n)}</small></button></li>)}</ul></section> : null; })}
+    <div class="metagrid">{map && <aside><MapBoard map={map} /></aside>}<div>{fm && <ForMe data={fm} personal={!!mine} onOpen={go} />}{cut.map(([t, lo, name], k) => { const r = ok.filter((x) => x.win >= lo && (k === 0 || x.win < cut[k - 1][1])); return r.length ? <section key={t} class={'tier t' + t}><h2>{t}<small>{name}</small></h2><ul>{r.map((x) => <li key={x.id}><button class={cls(x.id)} title={tip(x.id, L(`${num(x.n)} пиков, побед ${pct(x.wr)}, банов ${num(x.ban)}`, `${num(x.n)} picks, ${pct(x.wr)} wins, ${num(x.ban)} bans`))} onClick={() => go(x.id)}><Face id={x.id} /><b>{nm(x.id)}</b><span>{dec(x.win * 100)}%<Trend v={trendOf(model, x.i, mi)} /></span><small>{num(x.n)}</small></button></li>)}</ul></section> : null; })}
       {few.length > 0 && <section class="tier few"><h2>?<small>{L('мало данных, меньше 30 пиков', 'not enough data, under 30 picks')}</small></h2><ul>{few.map((x) => <li key={x.id}><button class={cls(x.id)} title={tip(x.id)} onClick={() => go(x.id)}><Face id={x.id} dim /><b>{nm(x.id)}</b><small>{num(x.n)}</small></button></li>)}</ul></section>}</div></div></main>;
 }
 /** from: страницу открыли из меты, туда же и возвращаемся. */
@@ -86,16 +90,16 @@ export async function fetchProfile(tag: string): Promise<Profile> {
   if (!r.ok) throw new Error(L('Сервер Brawl Stars не отвечает. Попробуй позже.', 'The Brawl Stars server is not responding. Try later.'));
   return { ...(await r.json()), fetched: Date.now() } as Profile;
 }
-export function AccountPage({ model, acc, setAcc, trial, setTrial }: { model: Model; acc: Accounts; setAcc: (a: Accounts) => void; trial: Set<number>; setTrial: (t: Set<number>) => void }) {
+export function AccountPage({ model, acc, st, setAcc, trial, setTrial }: { model: Model; acc: Accounts; st: Stats; setAcc: (a: Accounts) => void; trial: Set<number>; setTrial: (t: Set<number>) => void }) {
   const [busy, setBusy] = useState<number | null>(null), [err, setErr] = useState<[number, string] | null>(null), [show, setShow] = useState(false);
   const load = async (slot: number, text: string) => {
     const tag = cleanTag(text); if (!tag) return setErr([slot, L('Тег состоит из цифр 0, 2, 8, 9 и букв PYLQGRJCUV.', 'A tag has the digits 0, 2, 8, 9 and letters PYLQGRJCUV.')]);
     setBusy(slot); setErr(null);
-    try { const p = await fetchProfile(tag); const a: Accounts = slot === 0 ? { ...acc, mine: p } : { ...acc, mates: [0, 1].map((k) => (k === slot - 1 ? p : acc.mates[k] ?? null)) }; setAcc(a); }
+    try { const p = await fetchProfile(tag); const a: Accounts = slot === 0 ? { ...acc, mine: p } : { ...acc, mates: [0, 1].map((k) => (k === slot - 1 ? p : acc.mates[k] ?? null)) }; setAcc(a); if (slot === 0 && p.tag !== acc.mine?.tag) void st.enable(p.tag); }
     catch (e) { setErr([slot, (e as Error).message.includes('fetch') ? L('Нет связи с сервером профилей.', 'Cannot reach the profile server.') : (e as Error).message]); }
     setBusy(null);
   };
-  const drop = (slot: number) => setAcc(slot === 0 ? { ...acc, mine: null } : { ...acc, mates: [0, 1].map((k) => (k === slot - 1 ? null : acc.mates[k] ?? null)) });
+  const drop = (slot: number) => { if (slot === 0 && st.on) void st.disable(); setAcc(slot === 0 ? { ...acc, mine: null } : { ...acc, mates: [0, 1].map((k) => (k === slot - 1 ? null : acc.mates[k] ?? null)) }); };
   const p = acc.mine;
   const up = useMemo(() => {
     if (!p) return null;
@@ -113,11 +117,12 @@ export function AccountPage({ model, acc, setAcc, trial, setTrial }: { model: Mo
     return { can, todo, polish };
   }, [p, model, trial]);
   if (!API) return <main class="page"><h1>{L('Мой аккаунт', 'My account')}</h1><p class="lead">{L('Подключение аккаунта ещё не настроено: нужен сервер профилей на Cloudflare. Драфт, мета и сборки работают без него.', 'The profile server is not set up yet. Drafts, meta and builds work without it.')}</p></main>;
-  return <main class="page acc"><header class="top"><div><h1>{L('Мой аккаунт', 'My account')}</h1><p>{L('Нужен только тег из профиля игры, пароль не нужен. Тег хранится в этом браузере.', 'Only the tag from your game profile is needed, no password. It is stored in this browser.')}</p></div></header>
+  return <main class="page acc"><header class="top"><div><h1>{L('Мой аккаунт', 'My account')}</h1><p>{L('Нужен только тег из профиля игры, пароль не нужен. Тег хранится в этом браузере. Вместе с подключением сервер начинает копить историю твоих ранговых боёв: боец, составы, исход, без тегов других игроков. Отключение удаляет историю.', 'Only the tag from your game profile is needed, no password. It is stored in this browser. Connecting also starts a history of your ranked battles on the server: brawler, line-ups and result, without other players’ tags. Disconnecting deletes it.')}</p></div></header>
     {[0, 1, 2].map((slot) => { const pr = slot === 0 ? acc.mine : acc.mates[slot - 1]; return <form key={slot} class="tag" onSubmit={(e) => { e.preventDefault(); void load(slot, (e.currentTarget.elements.namedItem('tag') as HTMLInputElement).value); }}>
       <label>{slot === 0 ? L('Твой тег', 'Your tag') : L(`Тиммейт ${slot}, если играете вместе`, `Teammate ${slot}, if you play together`)}<input name="tag" placeholder="#2PP0LYQ" key={pr?.tag ?? ''} defaultValue={pr?.tag ?? ''} autocapitalize="characters" autocomplete="off" spellcheck={false} /></label>
       <button class="act" disabled={busy !== null}>{busy === slot ? L('Загружаю…', 'Loading…') : pr ? L('Обновить', 'Refresh') : L('Подключить', 'Connect')}</button>{pr && <button type="button" class="act ghost" onClick={() => drop(slot)}>{L('Отключить', 'Disconnect')}</button>}
       {pr && <p class="got">{pr.name}, {num(pr.trophies)} {L('кубков', 'trophies')}{pr.rankedElo ? `, ${num(pr.rankedElo)} Elo` : ''}. {L('Бойцов силы 11', 'Power 11 brawlers')}: {pr.brawlers.filter((b) => b.power >= 11).length}</p>}{err?.[0] === slot && <p class="err" role="alert">{err[1]}</p>}</form>; })}
+    {p && <MyStats st={st} mine={p} />}
     {up && p && <><section class="plist"><h2>{L('Что качать дальше', 'What to upgrade next')}</h2><p class="sub">{L(`Кто сильнее всего добавит вариантов на картах сезона. Сейчас тебе доступно ${up.can.size}.`, `Who adds the most options on this season's maps. You have ${up.can.size} available.`)}</p><ul>{up.todo.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b><small>{x.maps.join(', ')}</small></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section>
       <section class="plist"><h2>{L('Что докупить сильным бойцам', 'What to buy for strong brawlers')}</h2><ul>{up.polish.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section></>}
     <section class="plist"><h2>{L('Бесплатные бойцы сезона', 'Free brawlers this season')}</h2><p class="sub">{trial.size ? L('Они доступны всем в полной прокачке. Если список неверный, поправь.', 'Everyone gets them fully upgraded. Fix the list if it is wrong.') : L('Пока не определены по боям. Отметь их сам по экрану игры.', 'Not detected from battles yet. Mark them from the game screen.')}</p><div class="chips">{[...trial].map((id) => <span key={id}>{nm(id)}</span>)}<button class="act ghost" onClick={() => setShow(!show)}>{show ? L('Готово', 'Done') : L('Изменить', 'Edit')}</button></div>

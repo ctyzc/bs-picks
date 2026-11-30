@@ -7,6 +7,8 @@ export interface Draft {
   us: number[]; them: number[]; bans: number[];
   /** Кого нельзя брать на текущем нашем слоте (аккаунт), и поправки к силе в логитах. */
   allowed?: (i: number) => boolean; bonus?: (i: number) => number;
+  /** Личное: насколько против бойца тяжелее обычного. */
+  foe?: (i: number) => number;
 }
 export const ORDER = (first: Side): Side[] => { const s: Side = first === 'us' ? 'them' : 'us'; return [first, s, s, first, first, s]; };
 /** Чей пик следующий; null — состав полон. */
@@ -108,6 +110,13 @@ export function reasons(v: MapView, d: Draft, c: number, future: number): Reason
   }
   return r;
 }
+/** Каким по счёту был боец k-го нашего пика в советах на момент хода. 0 — первый, −1 — не советовали. Состав должен быть полным. */
+export function adviceRank(v: MapView, d: Draft, k: number): number {
+  if (d.us.length !== 3 || d.them.length !== 3) return -1;
+  let u = 0, t = 0;
+  for (const s of ORDER(d.first)) { if (s === 'us') { if (u === k) break; u++; } else t++; }
+  return suggest(v, { ...d, us: d.us.slice(0, k), them: d.them.slice(0, t), bans: d.bans }).findIndex((a) => a.i === d.us[k]);
+}
 export interface BanAdvice { i: number; score: number; threat: number; hard: boolean; banRate: number }
 /** Бан: насколько боец опаснее замены, с какой вероятностью он достанется врагу, есть ли у нас ответ. */
 export function suggestBans(v: MapView, d: Draft): BanAdvice[] {
@@ -116,7 +125,7 @@ export function suggestBans(v: MapView, d: Draft): BanAdvice[] {
   const s = free.map((c) => v.str[c]).sort((a, b) => b - a), repl = s[Math.min(14, s.length - 1)] ?? 0;
   const totalBan = v.ban.reduce((a, b) => a + b, 0) || 1;
   const out = free.map((c) => {
-    const gain = v.str[c] + caution(v.pick[c]) - repl + d.us.reduce((q, i) => q + v.mat[c * v.n + i], 0);
+    const gain = v.str[c] + caution(v.pick[c]) - repl + (d.foe?.(c) ?? 0) + d.us.reduce((q, i) => q + v.mat[c * v.n + i], 0);
     let ans = 0;
     const best = free.filter((j) => j !== c && (!d.allowed || d.allowed(j)) && v.str[j] > repl - 0.25).map((j) => v.mat[j * v.n + c]).sort((a, b) => b - a).slice(0, 4);
     if (best.length) ans = best.reduce((a, b) => a + b, 0) / best.length;
