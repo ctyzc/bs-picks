@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { readRows, type MapInfo } from '../collector/store.ts';
-import type { Patch } from '../collector/patches.ts';
+import { uniqueByDate, type Patch } from '../collector/patches.ts';
 import { trends } from './trend.ts';
 import { addFamiliarity, familiarity, fit, fitFamiliarity, rescale, score, temperature, PRIORS, type Sample, type Priors } from './fit.ts';
 
@@ -9,7 +9,7 @@ const DIR = process.env.DATA_DIR ?? '.data';
 const maps: MapInfo[] = JSON.parse(readFileSync(`${DIR}/maps.json`, 'utf8'));
 const today = new Date().toISOString().slice(0, 10);
 const auto: Patch[] = existsSync(`${DIR}/patches.json`) ? JSON.parse(readFileSync(`${DIR}/patches.json`, 'utf8')) : [];
-const patches: Patch[] = [...(JSON.parse(readFileSync(new URL('../knowledge/patches.json', import.meta.url), 'utf8')) as Patch[]), ...auto].filter((p) => p.date <= today).sort((a, b) => a.date.localeCompare(b.date));
+const patches: Patch[] = uniqueByDate([...(JSON.parse(readFileSync(new URL('../knowledge/patches.json', import.meta.url), 'utf8')) as Patch[]), ...auto].filter((p) => p.date <= today));
 const lastPatch = patches.at(-1)!.date;
 const rows = [...readRows(DIR)];
 const now = Date.now();

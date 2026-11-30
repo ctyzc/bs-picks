@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { uniqueByDate, describe, expect, it } from 'vitest';
 import { changedBrawlers, mergePatches, parsePatches } from '../collector/patches.ts';
 import { trends, type TrendRow } from '../model/trend.ts';
 const N = new Map([['VINCE', 110], ['MR. P', 31], ['EL PRIMO', 10], ['LARRY & LAWRIE', 77], ['SHELLY', 0]]);
@@ -27,3 +27,4 @@ describe('стрелки', () => {
   it('на шуме стрелок нет', () => { let k = 0; for (let s = 1; s <= 8; s++) { const t = trends(make(0, s), 12, 3, now); k += t.all.filter(Boolean).length + t.map.flat().filter(Boolean).length; } expect(k).toBeLessThanOrEqual(1); });
   it('без прошлой недели молчит', () => { const t = trends(make(0.1).filter((r) => (now - Date.parse(r.day)) / 864e5 < 7), 12, 3, now); expect(t.all.every((x) => !x)).toBe(true); expect(t.from).toBe(null); });
 });
+it('один патч на дату: имя своё, состав из вики', () => expect(uniqueByDate([{ date: '2026-11-11', name: 'A' }, { date: '2026-11-03', name: 'B' }, { date: '2026-11-03', name: 'W', brawlers: [1, 2] }])).toEqual([{ date: '2026-11-03', name: 'B', brawlers: [1, 2] }, { date: '2026-11-11', name: 'A' }]));

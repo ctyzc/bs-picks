@@ -42,3 +42,9 @@ export function mergePatches(known: Patch[], found: Patch[], seed: Patch[]): Pat
   }
   return out.sort((a, b) => a.date.localeCompare(b.date)).slice(-20);
 }
+/** Один патч на дату: имя из своего списка, состав изменений из вики. */
+export function uniqueByDate(list: Patch[]): Patch[] {
+  const m = new Map<string, Patch>();
+  for (const p of list) { const o = m.get(p.date); m.set(p.date, o ? { ...o, ...(o.brawlers ? {} : p.brawlers ? { brawlers: p.brawlers } : {}) } : p); }
+  return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
