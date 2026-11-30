@@ -19,6 +19,7 @@ import { ForMe, Outcome } from './forme.tsx';
 import type { Stats } from './history.ts';
 import { applyMarks } from '../engine/marks.ts';
 import { dropBad } from '../engine/skill.ts';
+import { DUEL, sparse, type Duels } from '../engine/duel.ts';
 import type { Skill } from '../engine/skill.ts';
 import { setMark, useMarks } from './marks.ts';
 
@@ -52,11 +53,12 @@ function Draft({ model, raw, acc, trial, st: stats, openAccount, s, act }: Props
     const h = p === acc.mine ? stats.hist : null, r = model.ids.map((id) => ready(model, p, id, trial, h));
     return { allowed: r.map((x) => x.playable), bonus: r.map((x) => x.bonus) };
   };
+  const pairs = useMemo(() => (acc.mine && stats.hist ? sparse(model, stats.hist.duel, stats.hist.clsOf) : null), [model, acc.mine, stats.hist]);
   const idx = (a: (number | null)[]) => [...new Set(a)].filter((x): x is number => x !== null).map((x) => model.ix.get(x)).filter((x): x is number => x !== undefined);
   const ask = useMemo<Omit<Ask, 'id'> | null>(() => {
     if (!map || mi < 0) return null;
     const free = s.us.indexOf(null), done = st === 'done' && s.me !== null, L = limits(st === 'ban' ? s.me : done ? s.me : slot?.kind === 'us' ? slot.i : null), N = limits(free < 0 ? null : free);
-    return { map: mi, phase: st === 'ban' ? 'ban' : 'pick', d: { first: s.first, us: idx(s.us), them: idx(s.them), bans: idx(s.bans) }, allowed: L.allowed, bonus: L.bonus, nextAllowed: N.allowed, nextBonus: N.bonus, foe: stats.hist ? model.ids.map((id) => foeOf(stats.hist!, id)) : null, check: done ? s.me : null };
+    return { map: mi, phase: st === 'ban' ? 'ban' : 'pick', d: { first: s.first, us: idx(s.us), them: idx(s.them), bans: idx(s.bans) }, allowed: L.allowed, bonus: L.bonus, nextAllowed: N.allowed, nextBonus: N.bonus, duel: st !== 'ban' && s.me !== null && (done || (slot?.kind === 'us' && slot.i === s.me)) ? pairs : null, nextDuel: s.me !== null && free === s.me ? pairs : null, foe: stats.hist ? model.ids.map((id) => foeOf(stats.hist!, id)) : null, check: done ? s.me : null };
   }, [s, map, mi, acc, trial, model, stats.hist, marks]);
   const res = useEngine(model, raw, ask);
   const all = useMemo(() => brawlerEntries(model.ids), [model]);
@@ -115,7 +117,7 @@ function Draft({ model, raw, acc, trial, st: stats, openAccount, s, act }: Props
           : showGrid ? <ul class="grid">{gridIds.map((id) => { const no = lack(id); return <li key={id}><button class={no ? 'no' : ''} title={no ?? nm(id)} onClick={() => put(id)}><Face id={id} /><small>{nm(id)}</small></button></li>; })}</ul>
           : !res ? <p class="wait">{L('Считаю…', 'Thinking…')}</p>
           : res.bans ? <ol class="recs">{rest.slice(0, fm ? 5 : 8).map((b, k) => <BanRow key={b.i} k={k + (fm?.bans.length ?? 0)} b={b} id={model.ids[b.i]} onClick={() => put(model.ids[b.i])} />)}</ol>
-          : res.picks ? <ol class="recs">{res.picks.slice(0, 8).map((a, k) => <PickRow key={a.i} k={k} a={a} model={model} s={s} map={map} build={myTurn} prof={myTurn ? acc.mine : null} skill={myTurn && acc.mine ? stats.hist?.skill.get(model.ids[a.i]) : undefined} mark={myTurn ? marks[model.ids[a.i]] ?? null : undefined} onClick={() => put(model.ids[a.i])} />)}</ol>
+          : res.picks ? <ol class="recs">{res.picks.slice(0, 8).map((a, k) => <PickRow key={a.i} k={k} a={a} model={model} s={s} map={map} build={myTurn} prof={myTurn ? acc.mine : null} duels={myTurn && acc.mine ? stats.hist?.duel : undefined} skill={myTurn && acc.mine ? stats.hist?.skill.get(model.ids[a.i]) : undefined} mark={myTurn ? marks[model.ids[a.i]] ?? null : undefined} onClick={() => put(model.ids[a.i])} />)}</ol>
           : res.threats ? <>
               {res.next && res.next.length > 0 && <p class="ready">{L('Готовь', 'Get ready')}: {res.next.map((a) => nm(model.ids[a.i])).join(', ')}</p>}
               <p class="sub">{L('Сильнее всего у соперника сейчас:', 'Strongest for the enemy right now:')}</p>
@@ -178,16 +180,16 @@ function MyBuild({ model, map, s, id, prof }: { model: Model; map: GameMap; s: D
 function Why({ r, model }: { r: Reason; model: Model }) {
   if (r.kind === 'safe') return <span class="why good">{L('трудно законтрить', 'hard to counter')}</span>;
   const good = r.delta >= 0, who = r.who !== undefined ? nm(model.ids[r.who]) : '';
-  const t = r.kind === 'map' ? `${pp(r.delta)} ${L('на карте', 'on this map')}` : r.kind === 'vs' ? `${pp(r.delta)} ${L('против', 'vs')}: ${who}` : r.kind === 'with' ? `${pp(r.delta)} ${L('вместе', 'with')}: ${who}` : r.kind === 'risk' ? `${L('боится', 'weak to')}: ${who}` : `${pp(r.delta)} ${L('прокачка и опыт', 'upgrades and experience')}`;
+  const t = r.kind === 'map' ? `${pp(r.delta)} ${L('на карте', 'on this map')}` : r.kind === 'vs' ? `${pp(r.delta)} ${L('против', 'vs')}: ${who}` : r.kind === 'with' ? `${pp(r.delta)} ${L('вместе', 'with')}: ${who}` : r.kind === 'duel' ? `${pp(r.delta)} ${L('твоя пара', 'your record')}: ${who}` : r.kind === 'risk' ? `${L('боится', 'weak to')}: ${who}` : `${pp(r.delta)} ${L('прокачка и опыт', 'upgrades and experience')}`;
   return <span class={'why ' + (good ? 'good' : 'bad')}>{t}{r.kind === 'map' && r.n !== undefined && r.n < 60 ? L(', боёв мало', ', few battles') : ''}</span>;
 }
-function PickRow({ a, k, model, s, map, prof, foe, build: withBuild, mark, skill, onClick }: { skill?: Skill; mark?: 'my' | 'no' | null; a: Advice; k: number; model: Model; s: DraftState; map: GameMap; prof?: Profile | null; foe?: boolean; build?: boolean; onClick: () => void }) {
+function PickRow({ a, k, model, s, map, prof, foe, build: withBuild, mark, skill, duels, onClick }: { skill?: Skill; duels?: Duels; mark?: 'my' | 'no' | null; a: Advice; k: number; model: Model; s: DraftState; map: GameMap; prof?: Profile | null; foe?: boolean; build?: boolean; onClick: () => void }) {
   const id = model.ids[a.i], know = KNOW.get(id);
   const top = a.reasons.filter((r) => r.kind === 'map' || r.kind === 'risk' || r.kind === 'safe' || Math.abs(r.delta) >= 0.03);
   top.sort((x, y) => (x.kind === 'map' ? -1 : y.kind === 'map' ? 1 : Math.abs(y.delta) - Math.abs(x.delta)));
   const b = withBuild && k < 3 && know ? myBuild(model, map, s, id, prof ?? null) : null;
   return <li><button class={'rec' + (k === 0 ? ' best' : '') + (foe ? ' foe' : '')} onClick={onClick}>
-    <i>{k + 1}</i><Face id={id} /><span class="body"><b>{nm(id)}</b><span class="whys">{mark === 'my' && <span class="why good">{L('твой боец', 'your brawler')}</span>}{skill && skill.n >= 3 && <span class={'why ' + (skill.grade === 'good' ? 'good' : skill.grade === 'plain' ? '' : 'bad')}>{L(`твоих побед ${skill.wins} из ${skill.n}`, `you won ${skill.wins} of ${skill.n}`)}</span>}{top.slice(0, 3).map((r, j) => <Why key={j} r={r} model={model} />)}</span>
+    <i>{k + 1}</i><Face id={id} /><span class="body"><b>{nm(id)}</b><span class="whys">{mark === 'my' && <span class="why good">{L('твой боец', 'your brawler')}</span>}{skill && skill.n >= 3 && <span class={'why ' + (skill.grade === 'good' ? 'good' : skill.grade === 'plain' ? '' : 'bad')}>{L(`твоих побед ${skill.wins} из ${skill.n}`, `you won ${skill.wins} of ${skill.n}`)}</span>}{duels && s.them.filter((f): f is number => f !== null).map((f) => [f, duels.seen.get(`${id}:${f}`)] as const).filter(([, c]) => c && c.n >= DUEL.show).sort((x, y) => y[1]!.n - x[1]!.n).slice(0, 2).map(([f, c]) => <span key={f} class={'why ' + (c!.wins * 2 < c!.n ? 'bad' : c!.wins * 2 > c!.n ? 'good' : '')}>{L(`ты против ${nm(f)}: ${c!.wins} из ${c!.n}`, `you vs ${nm(f)}: ${c!.wins} of ${c!.n}`)}</span>)}{top.slice(0, 3).map((r, j) => <Why key={j} r={r} model={model} />)}</span>
       {b && <small class="mini">{b.gadget.name}, {b.star.name}</small>}</span><strong>{pct1(foe ? 1 - a.win : a.win)}</strong></button>{mark !== undefined && <button class="mk" title={L('Не предлагать мне этого бойца', 'Don’t suggest this brawler to me')} aria-label={L(`Не предлагать: ${nm(id)}`, `Don’t suggest: ${nm(id)}`)} onClick={() => setMark(id, 'no')}>✕</button>}</li>;
 }
 function BanRow({ b, k, id, onClick }: { b: BanAdvice; k: number; id: number; onClick: () => void }) {

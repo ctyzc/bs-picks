@@ -21,7 +21,7 @@ describe('личная статистика', () => {
   it('три победы подряд ещё не опыт', () => { const h = analyze(M, [1, 2, 3].map((t) => game(t, 4, () => 1)), { now: 10 }); expect(expOf(h, 4)).toBeLessThan(0.15); expect(ENOUGH).toBeGreaterThan(3); });
   it('общий уровень игрока не делает всех бойцов сильнее', () => { const h = analyze(M, Array.from({ length: 400 }, (_, t) => game(t, t % 4, () => sig(0.6))), { now: 400 }); expect(h.level).toBeGreaterThan(0.35); for (let i = 0; i < 4; i++) expect(Math.abs(expOf(h, i))).toBeLessThan(0.13); });
   it('победа слабым составом ценится выше, чем сильным', () => { const s = model({ 1: 0.8, 2: -0.8 }), list = [1, 2].flatMap((me) => Array.from({ length: 30 }, (_, t) => ({ ...game(t, me, () => 0), allies: [10, 11], foes: [20, 21, 22], won: t % 2 === 0 }))), h = analyze(s, list); expect(h.me.get(2)!.z).toBeGreaterThan(h.me.get(1)!.z + 0.2); });
-  it('неудобный соперник находится', () => { const h = analyze(M, Array.from({ length: 800 }, (_, t) => game(t, t % 5, (b) => sig(b.foes.includes(12) ? -1.2 : 0)))); expect(foeOf(h, 12)).toBeGreaterThan(0.15); expect(foeOf(h, 13)).toBeLessThan(0.12); });
+  it('неудобный соперник находится', () => { const h = analyze(M, Array.from({ length: 800 }, (_, t) => game(t, t % 5, (b) => sig(b.foes.includes(12) ? -1.2 : 0))), { now: 800 }); expect(foeOf(h, 12)).toBeGreaterThan(0.15); expect(foeOf(h, 13)).toBeLessThan(0.12); });
   it('пусто, незнакомая карта и новый боец не ломают', () => { expect(analyze(M, [])).toMatchObject({ n: 0, wins: 0, level: 0 }); const h = analyze(M, [{ ...game(1, 3, () => 1), map: 999 }, { ...game(2, 3, () => 1), foes: [500, 1, 2] }]); expect(h.n).toBe(2); for (const c of [...h.me.values(), ...h.foe.values()]) expect(Number.isFinite(c.z)).toBe(true); expect(expOf(h, 77)).toBe(0); });
 });
 describe('поправка за опыт', () => {
@@ -35,7 +35,7 @@ describe('три пика и три бана', () => {
   it('недоступных не советует и свои пики банить не зовёт', () => { const r = forMap(model(str), 0, { ready: (id) => ({ playable: id !== 0 && id !== 1, bonus: 0 }) }); expect(r.picks.map((x) => x.id)).toEqual([2, 3, 4]); for (const b of r.bans) expect([2, 3, 4]).not.toContain(b.id); expect(r.bans.map((b) => b.id)).toContain(0); });
   it('личный опыт меняет порядок пиков', () => { const r = forMap(model(str), 0, { ready: (id) => ({ playable: true, bonus: id === 4 ? 0.3 : 0 }) }); expect(r.picks[0].id).toBe(4); });
   it('неудобный лично тебе соперник поднимается в банах', () => {
-    const m = model({ 20: 0.1, 21: 0.1, 22: 0.1, 23: 0.1 }), hist = analyze(m, Array.from({ length: 900 }, (_, t) => game(t, t % 3, (b) => sig(b.foes.includes(23) ? -2 : 0))));
+    const m = model({ 20: 0.1, 21: 0.1, 22: 0.1, 23: 0.1 }), hist = analyze(m, Array.from({ length: 900 }, (_, t) => game(t, t % 3, (b) => sig(b.foes.includes(23) ? -2 : 0))), { now: 900 });
     expect(forMap(m, 0, { hist }).bans[0].id).toBe(23); expect(forMap(m, 0, { hist }).bans[0].vs!.n).toBeGreaterThan(50);
   });
   it('забаненных и взятых нет нигде', () => { const r = forMap(model(str), 0, { d: { first: 'us', us: [], them: [], bans: [0, 3] } }); expect(r.picks.map((x) => x.id)).not.toContain(0); expect(r.bans.map((x) => x.id)).not.toContain(3); });

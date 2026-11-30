@@ -1,6 +1,7 @@
 // Личная статистика: что говорят бои игрока сверх того, что предсказывает модель по составам.
 import { caution, suggestBans, type BanAdvice, type Draft } from './draft.ts';
 import { MY, type Marks } from './marks.ts';
+import { duels, hardZ, type Duels } from './duel.ts';
 import { dropBad, skills, skillZ, type Skill } from './skill.ts';
 import { sig, value, viewFor, type MapView, type Model } from './model.ts';
 
@@ -8,12 +9,11 @@ import { sig, value, viewFor, type MapView, type Model } from './model.ts';
 export interface Battle { t: number; map: number; rank: number; me: number; allies: number[]; foes: number[]; won: boolean; w: number; l: number; perf?: number[] | null; bans?: { us: number[]; them: number[] } | null }
 /** z — насколько лучше ожидания в логитах, уже стянуто к нулю; n, wins — сырые числа. */
 export interface Cell { n: number; wins: number; z: number }
-export interface Hist { n: number; wins: number; level: number; me: Map<number, Cell>; foe: Map<number, Cell>; ally: Map<number, Cell>; map: Map<number, Cell>; skill: Map<number, Skill> }
+export interface Hist { n: number; wins: number; level: number; me: Map<number, Cell>; foe: Map<number, Cell>; ally: Map<number, Cell>; map: Map<number, Cell>; skill: Map<number, Skill>; duel: Duels; clsOf?: (id: number) => string | undefined }
 // столько «ничейных» наблюдений лежит на чаше весов до первого боя: чем больше, тем осторожнее вывод.
 // один матч даёт около 0,25, поэтому у бойца вывод наполовину свой примерно после 160 матчей: при меньшем весе шум из 20 боёв выглядел бы мастерством
 // для советов по бойцам есть engine/skill.ts; me здесь только для списков
 const K = { level: 3, me: 40, foe: 40, ally: 40, map: 40 };
-export const CAP = { foe: 0.2 };
 /** Меньше этого на экране пишем «мало боёв». */
 export const ENOUGH = 5;
 const clamp = (x: number, c: number) => Math.max(-c, Math.min(c, x));
@@ -41,14 +41,15 @@ export function analyze(m: Model, list: Battle[], o: { now?: number; clsOf?: (id
     }
     return new Map([...s].map(([id, c]) => [id, { n: c.n, wins: c.wins, z: c.e / (c.w + k) }]));
   };
-  return { n: rows.length, wins: rows.filter((r) => r.b.won).length, level, me: side((b) => [b.me], K.me), foe: side((b) => b.foes, K.foe), ally: side((b) => b.allies, K.ally), map: side((b) => [b.map], K.map), skill: skills(m, rows, level, o.now ?? Date.now(), o.clsOf) };
+  const now = o.now ?? Date.now(), skill = skills(m, rows, level, now, o.clsOf);
+  return { n: rows.length, wins: rows.filter((r) => r.b.won).length, level, me: side((b) => [b.me], K.me), foe: side((b) => b.foes, K.foe), ally: side((b) => b.allies, K.ally), map: side((b) => [b.map], K.map), skill, duel: duels(m, rows, level, (id) => skillZ(skill.get(id)), now, o.clsOf), clsOf: o.clsOf };
 }
 /** Поправка за опыт в советах. pre — прикидка по кубкам, пока боёв мало. */
 export const expOf = (h: Hist, id: number, pre = 0) => skillZ(h.skill.get(id), pre);
 /** Статистика советует не брать. Ручная отметка «мой боец» сильнее. */
 export const isBad = (h: Hist | null | undefined, id: number, marks: Marks = {}) => h?.skill.get(id)?.grade === 'bad' && marks[id] !== 'my';
-/** Насколько против бойца тяжелее обычного. */
-export const foeOf = (h: Hist, id: number) => clamp(-(h.foe.get(id)?.z ?? 0), CAP.foe);
+/** Насколько против бойца тяжелее обычного, с учётом того, кем игрок обычно играет. */
+export const foeOf = (h: Hist, id: number) => hardZ(h.duel, id, h.clsOf);
 
 export interface MyPick { id: number; win: number; map: number; acc: number; own?: Cell }
 export interface MyBan extends BanAdvice { id: number; vs?: Cell }

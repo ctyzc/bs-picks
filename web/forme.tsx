@@ -1,6 +1,7 @@
 // Личное на карте: три пика и три бана. И личная статистика в аккаунте.
 import { ENOUGH, type Cell, type forMap } from '../engine/personal.ts';
 import { score, type Result } from '../engine/personal.ts';
+import { DUEL, duelZ } from '../engine/duel.ts';
 import { SKILL, type Skill } from '../engine/skill.ts';
 import { L } from '../engine/i18n.ts';
 import type { Profile } from '../engine/account.ts';
@@ -36,10 +37,16 @@ export function MyStats({ st, mine }: { st: Stats; mine: Profile }) {
 }
 const GRADE = (g: Skill['grade']) => ({ good: L('хорошо заходит', 'works well'), plain: L('обычно', 'average'), weak: L('слабо, понижен', 'weak, lowered'), bad: L('не предлагаю', 'not suggested') })[g];
 const rel = (x: number) => `${x >= 1 ? '+' : '−'}${Math.round(Math.abs(x - 1) * 100)}%`;
+/** Мой боец против героев: раскрывается по нажатию. */
+function Versus({ h, me }: { h: Stats['all']; me: number }) {
+  const r = [...h.duel.seen].filter(([k]) => +k.split(':')[0] === me).map(([k, c]) => ({ foe: +k.split(':')[1], ...c, z: duelZ(h.duel, me, +k.split(':')[1], h.clsOf) })).sort((a, b) => b.n - a.n || a.z - b.z);
+  if (!r.length) return null;
+  return <details class="versus"><summary>{L('Против кого', 'Against whom')}</summary><ul>{r.slice(0, 40).map((x) => <li key={x.foe}><Face id={x.foe} /><b>{nm(x.foe)}</b><span>{L(`${x.wins} из ${x.n}`, `${x.wins} of ${x.n}`)}</span><small>{x.n < DUEL.show ? L('мало боёв', 'few') : Math.abs(x.z) >= 0.004 ? L(`в советах ${pp(x.z)}`, `in tips ${pp(x.z)}`) : L('в советах 0', 'in tips 0')}</small></li>)}</ul></details>;
+}
 /** Бойцы игрока: победы, ожидание по составам, ступень, качество игры против среднего. */
 function Grades({ h }: { h: Stats['all'] }) {
   const r = [...h.skill].filter(([, s]) => s.n > 0).sort((a, b) => b[1].n - a[1].n || b[1].wins - a[1].wins);
-  return <section class="plist grades"><h2>{L('По бойцам', 'By brawler')}</h2>{r.length ? <ul>{r.map(([id, s]) => <li key={id}><Face id={id} /><span><b>{nm(id)}</b><small>{L(`побед ${s.wins} из ${s.n}, по составам и твоему уровню ждали ${dec(s.exp)}`, `${s.wins} of ${s.n} won, expected ${dec(s.exp)} from line-ups and your level`)}</small>{s.perf && <small>{L(`за раунд: урон ${rel(s.perf.dmg)}, убийства ${rel(s.perf.kills)}, смерти ${rel(s.perf.deaths)} к среднему`, `per round: damage ${rel(s.perf.dmg)}, kills ${rel(s.perf.kills)}, deaths ${rel(s.perf.deaths)} vs average`)}</small>}</span><em class={'g-' + s.grade}>{s.n < SKILL.weakN ? L('мало боёв', 'few') : GRADE(s.grade)}</em></li>)}</ul> : <p class="wait">{L('Пока пусто.', 'Nothing yet.')}</p>}</section>;
+  return <section class="plist grades"><h2>{L('По бойцам', 'By brawler')}</h2>{r.length ? <ul>{r.map(([id, s]) => <li key={id}><Face id={id} /><span><b>{nm(id)}</b><small>{L(`побед ${s.wins} из ${s.n}, по составам и твоему уровню ждали ${dec(s.exp)}`, `${s.wins} of ${s.n} won, expected ${dec(s.exp)} from line-ups and your level`)}</small>{s.perf && <small>{L(`за раунд: урон ${rel(s.perf.dmg)}, убийства ${rel(s.perf.kills)}, смерти ${rel(s.perf.deaths)} к среднему`, `per round: damage ${rel(s.perf.dmg)}, kills ${rel(s.perf.kills)}, deaths ${rel(s.perf.deaths)} vs average`)}</small>}<Versus h={h} me={id} /></span><em class={'g-' + s.grade}>{s.n < SKILL.weakN ? L('мало боёв', 'few') : GRADE(s.grade)}</em></li>)}</ul> : <p class="wait">{L('Пока пусто.', 'Nothing yet.')}</p>}</section>;
 }
 function Scores({ s }: { s: ReturnType<typeof score> }) {
   const any = s.yes.n + s.no.n; if (!any) return null;

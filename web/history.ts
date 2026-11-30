@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { analyze, settle, type Battle, type Hist, type Result } from '../engine/personal.ts';
 import type { Model } from '../engine/model.ts';
 import { API } from './config.ts';
+import { noDuels } from '../engine/duel.ts';
 import { KNOW } from './data.ts';
 import { store } from './state.ts';
 
@@ -65,6 +66,6 @@ export function useStats(model: Model | null, tag: string | null): Stats {
   useEffect(() => { if (!waiting) return; const i = setInterval(() => void refresh(), 120_000); return () => clearInterval(i); }, [waiting]);
   // отмеченный руками матч из ожидания выходит, но бой в логе всё равно нужен: там качество игры
   useEffect(() => { if (!on) return; const last = results.at(-1); if (!last || Date.now() - last.t > 45 * 60_000 || last.by !== 'me') return; const i = setTimeout(() => void refresh(), 120_000); return () => clearTimeout(i); }, [results, on]);
-  const all = useMemo(() => (model ? analyze(model, on ? s.battles : [], { clsOf: (id) => KNOW.get(id)?.cls }) : { n: 0, wins: 0, level: 0, me: new Map(), foe: new Map(), ally: new Map(), map: new Map(), skill: new Map() }), [model, s.battles, on]);
+  const all = useMemo(() => (model ? analyze(model, on ? s.battles : [], { clsOf: (id) => KNOW.get(id)?.cls }) : { n: 0, wins: 0, level: 0, me: new Map(), foe: new Map(), ally: new Map(), map: new Map(), skill: new Map(), duel: noDuels() }), [model, s.battles, on]);
   return { on, owner: s.owner, battles: on ? s.battles : [], all, hist: all.n ? all : null, busy, trouble, enable, disable, refresh, results, setResults };
 }

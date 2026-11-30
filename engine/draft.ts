@@ -1,4 +1,5 @@
 // Просчёт драфта: кого взять с учётом ответов, кого банить, чем объяснить.
+import type { Sparse } from './duel.ts';
 import { marginal, sig, value, type MapView } from './model.ts';
 
 export type Side = 'us' | 'them';
@@ -9,6 +10,8 @@ export interface Draft {
   allowed?: (i: number) => boolean; bonus?: (i: number) => number;
   /** Личное: насколько против бойца тяжелее обычного. */
   foe?: (i: number) => number;
+  /** Личные пары моего бойца с врагами и союзниками. Действуют только на бойца, которого сейчас выбирает сам игрок. */
+  duel?: { foe: Sparse; ally: Sparse };
 }
 export const ORDER = (first: Side): Side[] => { const s: Side = first === 'us' ? 'them' : 'us'; return [first, s, s, first, first, s]; };
 /** Чей пик следующий; null — состав полон. */
@@ -31,9 +34,9 @@ function popTerm(v: MapView): Float32Array {
   return t;
 }
 /** Ожидаемая ценность позиции для нас при разумной игре обеих сторон. */
-function expect(v: MapView, d: Pick<Draft, 'first'>, us: number[], them: number[], used: Uint8Array, depth: number): number {
+function expect(v: MapView, d: Pick<Draft, 'first'>, us: number[], them: number[], used: Uint8Array, depth: number, leaf: MapView = v): number {
   const t = turn({ ...d, us, them });
-  if (!t || depth >= WIDTH.length) return value(v, us, them);
+  if (!t || depth >= WIDTH.length) return value(leaf, us, them);
   const own = t === 'us' ? us : them, foe = t === 'us' ? them : us, w = WIDTH[depth], pt = popTerm(v), n = v.n;
   const top: number[] = [], sc: number[] = [];
   for (let c = 0; c < v.n; c++) {
@@ -51,11 +54,11 @@ function expect(v: MapView, d: Pick<Draft, 'first'>, us: number[], them: number[
   for (let k = 0; k < top.length; k++) {
     const p = Math.exp((sc[k] - sc[0]) / TEMP);
     used[top[k]] = 1;
-    const val = t === 'us' ? expect(v, d, [...us, top[k]], them, used, depth + 1) : expect(v, d, us, [...them, top[k]], used, depth + 1);
+    const val = t === 'us' ? expect(v, d, [...us, top[k]], them, used, depth + 1, leaf) : expect(v, d, us, [...them, top[k]], used, depth + 1, leaf);
     used[top[k]] = 0;
     sum += p; acc += p * val;
   }
-  return sum ? acc / sum : value(v, us, them);
+  return sum ? acc / sum : value(leaf, us, them);
 }
 const usedOf = (v: MapView, d: Draft) => { const u = new Uint8Array(v.n); for (const i of [...d.us, ...d.them, ...d.bans]) u[i] = 1; return u; };
 
@@ -64,25 +67,33 @@ export const outlook = (v: MapView, d: Draft) => expect(v, d, d.us, d.them, used
 /** Осторожность к редким бойцам: их берут в основном те, кто ими живёт, поэтому винрейт завышен. */
 export const caution = (n: number) => -0.08 / (1 + n / 30);
 
-export interface Reason { kind: 'map' | 'vs' | 'with' | 'risk' | 'safe' | 'acc'; who?: number; delta: number; n?: number }
+/** Таблицы с личными парами одного бойца. Ходы врага выбираются по обычным: он нашей истории не знает. */
+function patcher(v: MapView, d: Draft): (c: number) => MapView {
+  if (!d.duel || !(d.duel.foe.length + d.duel.ally.length)) return () => v;
+  const p = { ...v, mat: v.mat.slice(), syn: v.syn.slice() }, n = v.n, F = new Map<number, Sparse>(), A = new Map<number, Sparse>(); let last = -1;
+  for (const [src, to] of [[d.duel.foe, F], [d.duel.ally, A]] as const) for (const x of src) { const l = to.get(x[0]); if (l) l.push(x); else to.set(x[0], [x]); }
+  const put = (c: number, k: number) => { for (const [, j, z] of F.get(c) ?? []) { p.mat[c * n + j] = v.mat[c * n + j] + k * z; p.mat[j * n + c] = v.mat[j * n + c] - k * z; } for (const [, j, z] of A.get(c) ?? []) p.syn[c * n + j] = p.syn[j * n + c] = v.syn[c * n + j] + k * z; };
+  return (c) => { if (last >= 0) put(last, 0); put(c, 1); last = c; return p; };
+}
+export interface Reason { kind: 'duel' | 'map' | 'vs' | 'with' | 'risk' | 'safe' | 'acc'; who?: number; delta: number; n?: number }
 export interface Advice { i: number; win: number; z: number; now: number; reasons: Reason[] }
 
 /** Лучшие пики для нас на текущем ходу. */
 export function suggest(v: MapView, d: Draft, pool = 36): Advice[] {
-  const used = usedOf(v, d), bonus = (i: number) => (d.bonus?.(i) ?? 0) + caution(v.pick[i]);
+  const used = usedOf(v, d), bonus = (i: number) => (d.bonus?.(i) ?? 0) + caution(v.pick[i]), own = patcher(v, d);
   const cand: [number, number][] = [];
-  for (let c = 0; c < v.n; c++) if (!used[c] && (!d.allowed || d.allowed(c))) cand.push([c, marginal(v, c, d.us, d.them) + bonus(c)]);
+  for (let c = 0; c < v.n; c++) if (!used[c] && (!d.allowed || d.allowed(c))) cand.push([c, marginal(own(c), c, d.us, d.them) + bonus(c)]);
   cand.sort((a, b) => b[1] - a[1]);
   const base = value(v, d.us, d.them);
   const out = cand.slice(0, pool).map(([c]) => {
-    const us = [...d.us, c];
+    const us = [...d.us, c], leaf = own(c);
     used[c] = 1;
-    const z = expect(v, d, us, d.them, used, 0) + bonus(c);
+    const z = expect(v, d, us, d.them, used, 0, leaf) + bonus(c);
     used[c] = 0;
     return { i: c, z, win: sig(z), now: value(v, us, d.them) - base, reasons: [] as Reason[] };
   });
   out.sort((a, b) => b.z - a.z);
-  for (const a of out.slice(0, 12)) a.reasons = reasons(v, d, a.i, a.z - value(v, [...d.us, a.i], d.them) - bonus(a.i));
+  for (const a of out.slice(0, 12)) a.reasons = reasons(v, d, a.i, a.z - value(own(a.i), [...d.us, a.i], d.them) - bonus(a.i));
   return out;
 }
 /** Что может взять враг: пригодится на его ходу. */
@@ -98,6 +109,8 @@ export function reasons(v: MapView, d: Draft, c: number, future: number): Reason
   const r: Reason[] = [{ kind: 'map', delta: v.str[c], n: v.pick[c] }];
   for (const j of d.them) r.push({ kind: 'vs', who: j, delta: v.mat[c * v.n + j] });
   for (const i of d.us) r.push({ kind: 'with', who: i, delta: v.syn[c * v.n + i] });
+  for (const [i, j, z] of d.duel?.foe ?? []) if (i === c && d.them.includes(j)) r.push({ kind: 'duel', who: j, delta: z });
+  for (const [i, j, z] of d.duel?.ally ?? []) if (i === c && d.us.includes(j)) r.push({ kind: 'duel', who: j, delta: z });
   const b = d.bonus?.(c) ?? 0;
   if (Math.abs(b) >= 0.01) r.push({ kind: 'acc', delta: b });
   if (d.them.length < 3) {
