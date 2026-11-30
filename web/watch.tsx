@@ -13,7 +13,10 @@ const where = (k: Kind, i: number) => ({ us: L('Наш пик', 'Our pick'), the
 export function Watch({ model, s, act }: { model: Model; s: DraftState; act: (a: Act) => void }) {
   const w = useWatch();
   useEffect(() => { if (w.seen?.epoch && w.seen !== given.seen) { const was = given.seen; given.seen = w.seen; if (!was || JSON.stringify(was) !== JSON.stringify(w.seen)) act({ t: 'seen', was, now: w.seen }); } }, [w.seen]);
-  useEffect(() => { const e = w.seen?.epoch ?? 0; if (w.map !== null && e && given.map !== e) { given.map = e; act({ t: 'map', id: w.map }); } }, [w.map, w.seen?.epoch]);
+  useEffect(() => { const e = w.seen?.epoch ?? 0; if (w.map !== null && e && given.map !== e) { given.map = e;
+    // на экране другая карта: остатки прошлого драфта убираем и заполняем заново по экрану
+    if (s.map !== null && s.map !== w.map && w.seen) { act({ t: 'newMap' }); act({ t: 'seen', was: null, now: w.seen }); }
+    act({ t: 'map', id: w.map }); } }, [w.map, w.seen?.epoch]);
   // карту, которую выбрали руками, запоминаем по надписи
   useEffect(() => { const e = w.seen?.epoch ?? 0; if (s.map !== null && w.mapUnsure && e && given.map !== e && given.picked !== s.map) { given.map = e; answerMap(s.map); } given.picked = s.map ?? 0; }, [s.map, w.mapUnsure]);
   if (!canWatch()) return null;

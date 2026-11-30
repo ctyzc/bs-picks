@@ -121,22 +121,34 @@ export class Matcher {
   private face: Img[]; private emoji: Img[]; learned: Learned[];
   constructor(face: Img[], emoji: Img[], learned: Learned[] = []) { this.face = face; this.emoji = emoji; this.learned = learned; }
   private ref(set: string, p: Img, size: number, cell: number) { const k = `${set}/${p.id}/${size}/${cell}`; let v = this.cache.get(k); if (!v) this.cache.set(k, (v = scaled(p, size, cell))); return v; }
+  /** Готовит эталоны заранее: первый пик не должен ждать. */
+  warm() { for (const kind of ['us', 'them', 'banUs', 'banThem'] as const) { const s = spec(kind, 0), ban = kind === 'banUs' || kind === 'banThem'; for (const p of ban ? this.emoji : this.face) for (const z of s.sizes) for (const c of ban ? [2 * P, P] : [4 * P, 2 * P, P]) this.ref(ban ? 'e' : 'f', p, z, c); } }
   match(a: Patch, kind: Kind, i: number): Guess {
-    const s = spec(kind, i), ban = kind === 'banUs' || kind === 'banThem', set = ban ? 'e' : 'f', list = ban ? this.emoji : this.face, b = half(a), C = 2 * P, hits: { p: Img; s: number; z: number; x: number; y: number }[] = [];
-    for (const p of list) {
-      let best = { p, s: -2, z: 0, x: 0, y: 0 };
+    const s = spec(kind, i), ban = kind === 'banUs' || kind === 'banThem', set = ban ? 'e' : 'f', list = ban ? this.emoji : this.face;
+    // от грубой сетки к точной: на каждом шаге остаются лучшие, место ищется только рядом с найденным
+    const levels = ban ? [half(a), a] : [half(half(a)), half(a), a], cells = ban ? [2 * P, P] : [4 * P, 2 * P, P], keep = ban ? [24] : [34, 9];
+    type Cand = { p: Img; s: number; z: number; cx: number; cy: number };
+    let cand: Cand[] = list.map((p) => {
+      const C = cells[0], best: Cand = { p, s: -2, z: 0, cx: 0, cy: 0 };
       for (let zi = 0; zi < s.sizes.length; zi += ban ? 1 : 2) {
         const z = s.sizes[zi], R = this.ref(set, p, z, C), ox = Math.round((s.c[0] - s.r[0]) / C - R.w / 2), oy = Math.round((s.c[1] - s.r[1]) / C - R.h / 2), t = Math.ceil(s.tol / C);
-        for (let y = oy - t; y <= oy + t; y++) for (let x = ox - t; x <= ox + t; x++) { const v = zncc(b, R, x, y); if (v > best.s) best = { p, s: v, z, x, y }; }
+        for (let y = oy - t; y <= oy + t; y++) for (let x = ox - t; x <= ox + t; x++) { const v = zncc(levels[0], R, x, y); if (v > best.s) { best.s = v; best.z = z; best.cx = (x + R.w / 2) * C; best.cy = (y + R.h / 2) * C; } }
       }
-      hits.push(best);
-    }
-    hits.sort((x, y) => y.s - x.s);
-    const fine: Hit[] = hits.slice(0, ban ? 24 : 14).map((h) => {
-      let v = h.s > 0 ? -1 : h.s;
-      for (const z of [h.z - 4, h.z, h.z + 4]) { const R = this.ref(set, h.p, z, P); const D = this.ref(set, h.p, h.z, C), cx = 2 * h.x + D.w - R.w / 2, cy = 2 * h.y + D.h - R.h / 2; for (let y = Math.round(cy) - 2; y <= Math.round(cy) + 2; y++) for (let x = Math.round(cx) - 2; x <= Math.round(cx) + 2; x++) v = Math.max(v, zncc(a, R, x, y)); }
-      return { id: h.p.id, score: v };
+      return best;
     });
+    for (let l = 1; l < levels.length; l++) {
+      cand.sort((x, y) => y.s - x.s);
+      const C = cells[l], q = l === levels.length - 1 && !ban ? 1 : 2;
+      cand = cand.slice(0, keep[l - 1]).map(({ p, z: z0, cx, cy }) => {
+        const best: Cand = { p, s: -2, z: z0, cx, cy };
+        for (const z of [z0 - 4, z0, z0 + 4]) {
+          const R = this.ref(set, p, z, C), ox = Math.round(cx / C - R.w / 2), oy = Math.round(cy / C - R.h / 2);
+          for (let y = oy - q; y <= oy + q; y++) for (let x = ox - q; x <= ox + q; x++) { const v = zncc(levels[l], R, x, y); if (v > best.s) { best.s = v; best.z = z; best.cx = (x + R.w / 2) * C; best.cy = (y + R.h / 2) * C; } }
+        }
+        return best;
+      });
+    }
+    const fine: Hit[] = cand.map((c) => ({ id: c.p.id, score: c.s }));
     // выученный эталон — картинка из самой игры, поэтому засчитывается только почти полное совпадение
     for (const l of this.learned) if (l.kind === kind) { const v = same(a, l.p); if (v < 0.9) continue; const f = fine.find((h) => h.id === l.id); if (f) f.score = Math.max(f.score, v); else fine.push({ id: l.id, score: v }); }
     fine.sort((x, y) => y.score - x.score);

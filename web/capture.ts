@@ -28,7 +28,7 @@ export function stop() { worker?.terminate(); worker = null; for (const t of str
 export async function start(ids: number[], maps: { id: number; name: string }[]) {
   if (state.on !== 'off') return;
   set({ on: 'loading', error: null, learned: saved().length });
-  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 10 }, audio: false }); } catch { return set({ on: 'off', error: 'denied' }); }
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false }); } catch { return set({ on: 'off', error: 'denied' }); }
   const mine = stream;
   stream.getVideoTracks()[0].onended = () => { if (stream === mine) stop(); };
   video = Object.assign(document.createElement('video'), { muted: true, srcObject: stream }); video.playsInline = true;
@@ -43,7 +43,7 @@ export async function start(ids: number[], maps: { id: number; name: string }[])
     else if (m.t === 'ready') set({ on: 'on', miss: m.miss });
     else if (m.t === 'tick') {
       if (busy || !video?.videoWidth) return;
-      const k = Math.min(1, 1800 / video.videoWidth), w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
+      const k = Math.min(1, 1500 / video.videoWidth), w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       cx.drawImage(video, 0, 0, w, h); const d = cx.getImageData(0, 0, w, h); busy = true;
       worker?.postMessage({ t: 'frame', f: { width: w, height: h, data: d.data } }, [d.data.buffer]);
@@ -52,7 +52,7 @@ export async function start(ids: number[], maps: { id: number; name: string }[])
       const p: Partial<WatchState> = { seen, unsure: m.unsure, ms: m.ms };
       if (seen.epoch !== nameKey) { nameKey = seen.epoch; checked = 0; p.map = null; p.mapUnsure = false; }
       // название сверяем, пока не узнали, но не на каждом кадре
-      if (m.name && state.map === null && seen.first && checked++ % 6 === 0) { const id = readName(m.name); p.map = id; p.mapUnsure = id === null; }
+      if (m.name && state.map === null && seen.first && checked++ % 18 === 0) { const id = readName(m.name); p.map = id; p.mapUnsure = id === null; }
       set(p);
     }
   };

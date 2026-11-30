@@ -20,9 +20,9 @@ onmessage = async (e: MessageEvent<ToScan>) => {
     // без части портретов на месте отсутствующего уверенно встал бы похожий
     const miss = 2 * m.ids.length - a.length - b.length;
     if (a.length < m.ids.length * 0.9 || b.length < m.ids.length * 0.9) return postMessage({ t: 'fail' });
-    s = new Session(new Matcher(a, b, m.learned)); postMessage({ t: 'ready', miss });
+    s = new Session(new Matcher(a, b, m.learned)); s.matcher.warm(); postMessage({ t: 'ready', miss });
     // часы в воркере: таймер страницы браузер тормозит, когда вкладка не на виду
-    setInterval(() => postMessage({ t: 'tick' }), 300);
+    setInterval(() => postMessage({ t: 'tick' }), 100);
   } else if (!s) return;
   else if (m.t === 'frame') { const t = performance.now(), seen = s.feed(m.f); postMessage({ t: 'seen', seen, unsure: s.unsure(), name: seen.live ? s.name : null, ms: performance.now() - t }); }
   else if (m.t === 'answer') { if (m.l) s.matcher.learned.push(m.l); s.answer(m.kind, m.i, m.id); s.forget(); }

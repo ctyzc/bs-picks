@@ -16,10 +16,14 @@ const diff = (a: Patch, b: Patch) => { let s = 0; for (let i = 0; i < a.d.length
 class Stable<T> { v: T | null = null; private c: T | null = null; private n = 0; put(x: T | null, need: number) { if (x === null) { this.c = null; this.n = 0; return; } this.n = x === this.c ? this.n + 1 : 1; this.c = x; if (this.n >= need) this.v = x; } }
 export class Session {
   matcher: Matcher; place: Place | null = null; name: Patch | null = null;
-  private size = ''; private epoch = 0; private cells = KINDS.map(() => [cell(), cell(), cell()]); private first = new Stable<Side>(); private me = new Stable<number>(); private fresh = 0; private pick = false;
+  private size = ''; private epoch = 0; private cells = KINDS.map(() => [cell(), cell(), cell()]); private first = new Stable<Side>(); private me = new Stable<number>(); private fresh = 0; private pick = false; private gone = 0;
   constructor(m: Matcher) { this.matcher = m; }
   /** После ответа пользователя спорные слоты узнаются заново. */
   forget() { for (const c of this.cells.flat()) c.res = c.last = null; }
+  /** Экран драфта ушёл. Последний пик виден около секунды: что узнано хотя бы раз, принимаем, спорное спрашиваем. */
+  private close() {
+    this.cells.slice(0, 2).forEach((r, ki) => r.forEach((c, i) => { if (c.value !== null || !c.res || !c.last) return; if (c.cand !== null) { c.value = c.cand; c.unsure = null; } else if (!c.unsure) c.unsure = { kind: KINDS[ki], i, top: c.res.top, p: c.last }; }));
+  }
   private clear() { this.cells = KINDS.map(() => [cell(), cell(), cell()]); this.first = new Stable(); this.me = new Stable(); this.pick = false; this.name = null; this.fresh = 0; }
   feed(f: Frame): Seen {
     const size = f.width + 'x' + f.height;
@@ -27,7 +31,8 @@ export class Session {
     if (!this.place || !onPanel(f, this.place)) this.place = locate(f) ?? this.place;
     const p = this.place; if (!p) return this.seen(false);
     const v = view(f, p), all = v.rows.every(Boolean), on = [v.picked.us, v.foes ? v.picked.them : [], v.banned.us, v.foes ? v.banned.them : []], any = on.flat().some(Boolean);
-    if (!v.rows.some(Boolean) || (!v.foes && !any)) return this.seen(false);
+    if (!v.rows.some(Boolean) || (!v.foes && !any)) { if (++this.gone === 2) this.close(); return this.seen(false); }
+    this.gone = 0;
     // новый драфт: экран виден целиком, жёлтые значки есть, а ни галочек, ни банов нет
     if (all && v.foes && !any && v.chat.some(Boolean) && this.cells.flat().some((c) => c.value !== null || c.unsure)) { if (++this.fresh >= 5) { this.clear(); this.epoch++; } } else this.fresh = 0;
     if (!this.epoch && all && v.foes && (any || v.chat.some(Boolean))) this.epoch = 1;
