@@ -57,6 +57,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
+      - run: npm ci --omit=optional --ignore-scripts --no-audit --no-fund
       - name: Прошлые данные
         run: |
           # 2 = ветки нет (первый запуск); любой другой сбой останавливает сбор, чтобы не затереть историю
@@ -84,6 +85,8 @@ jobs:
             cd - >/dev/null
           }
           COLLECT_MINUTES=20 node collector/crawl.ts
+          # новое для сайта: карты, бойцы, патчи; сбой не мешает сбору
+          node collector/sync.ts || echo "::warning::синхронизация не прошла"
           if [ -f model/train.ts ]; then node model/train.ts || echo "::warning::обучение не прошло, остаётся прошлая модель"; fi
           # история не должна резко уменьшиться: за прогон может уйти максимум несколько старых дней
           before=$(cat /tmp/days_before); after=$(ls .data/rows | wc -l)

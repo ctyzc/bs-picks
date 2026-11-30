@@ -5,15 +5,16 @@ import { build } from '../engine/builds.ts';
 import { clsName } from '../engine/knowledge.ts';
 import { cleanTag, maxed, type Profile } from '../engine/account.ts';
 import { find } from '../engine/search-text.ts';
-import { abilityName, brawlerEntries, catalogOf, dec, KNOW, mapName, MAPS, modeName, nm, num, pct, plural, pp, ready } from './data.ts';
-import { Face, Icon, MapBoard, mapImg } from './parts.tsx';
+import { abilityName, brawlerEntries, catalogOf, dec, KNOW, mapName, MAPS, modeName, nm, num, pct, plural, pp, ready, seasonMaps, trendOf } from './data.ts';
+import { Face, Icon, MapBoard, mapImg, Trend } from './parts.tsx';
+import { stalePatch } from './extra.ts';
 import { MapPicker } from './start.tsx';
 import { API } from './config.ts';
 import { store } from './state.ts';
 import type { Accounts } from './draft.tsx';
 
 const MapSelect = ({ model, v, set }: { model: Model; v: number; set: (n: number) => void }) =>
-  <select value={v} onChange={(e) => set(+e.currentTarget.value)} aria-label={L('Карта', 'Map')}>{[...new Set(MAPS.map((m) => m.mode))].map((mode) => <optgroup key={mode} label={modeName(mode)}>{MAPS.filter((m) => m.mode === mode && model.maps.some((x) => x.id === m.id)).map((m) => <option key={m.id} value={model.maps.findIndex((x) => x.id === m.id)}>{mapName(m.name)}</option>)}</optgroup>)}</select>;
+  <select value={v} onChange={(e) => set(+e.currentTarget.value)} aria-label={L('Карта', 'Map')}>{[...new Set(MAPS.map((m) => m.mode))].map((mode) => <optgroup key={mode} label={modeName(mode)}>{seasonMaps(model).filter((m) => m.mode === mode).map((m) => <option key={m.id} value={model.maps.findIndex((x) => x.id === m.id)}>{mapName(m.name)}</option>)}</optgroup>)}</select>;
 const firstMap = (model: Model) => Math.max(0, model.maps.findIndex((m) => MAPS.some((x) => x.id === m.id)));
 
 /** Сила бойца на карте как шанс взять матч при прочих равных. */
@@ -27,7 +28,7 @@ export interface MetaPlace { mi: number | null; y: number }
 export function MetaPage({ model, mine, place, setPlace, open }: { model: Model; mine: Profile | null; place: MetaPlace; setPlace: (p: MetaPlace) => void; open: (id: number, mi: number) => void }) {
   const { mi } = place, set = (n: number | null) => setPlace({ mi: n, y: 0 }), [first, setFirst] = useState('');
   useLayoutEffect(() => { if (place.y) scrollTo(0, place.y); }, []);
-  const maps = useMemo(() => MAPS.filter((m) => model.maps.some((x) => x.id === m.id)), [model]);
+  const maps = useMemo(() => seasonMaps(model), [model]);
   const back = (letter = '') => { setFirst(letter); set(null); scrollTo(0, 0); };
   useEffect(() => {
     if (mi === null) return;
@@ -47,7 +48,7 @@ export function MetaPage({ model, mine, place, setPlace, open }: { model: Model;
   const cls = (id: number) => 'tile' + (own.has(id) ? ' own' : ''), tip = (id: number, s = '') => (own.has(id) ? L('11 сила', 'Power 11') + (s && `, ${s}`) : s) || undefined;
   const ok = rows.filter((r) => r.n >= 30), few = rows.filter((r) => r.n < 30), map = MAPS.find((m) => m.id === model.maps[mi].id);
   return <main class="page meta"><header class="top"><div><h1>{L('Мета по картам', 'Meta by map')}</h1><p>{lang === 'ru' ? `${num(model.maps[mi].n)} ${plural(model.maps[mi].n, 'драфт', 'драфта', 'драфтов')} на карте. Процент: шанс взять матч при прочих равных.` : `${num(model.maps[mi].n)} drafts on this map. The percentage is the chance to win the match, all else equal.`}</p>{own.size > 0 && <p class="legend"><Face id={[...own][0]} size={24} />{L('В рамке твои бойцы 11 силы', 'Framed: your Power 11 brawlers')}</p>}</div>{map && <button class="picked inline" title={L('Выбрать другую карту', 'Choose another map')} onClick={() => back()}><span class="thumb"><img src={mapImg(map.id)} alt="" draggable={false} /></span><b>{mapName(map.name)}</b><Icon d="M10 3a7 7 0 1 0 4.3 12.5l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" /></button>}</header>
-    <div class="metagrid">{map && <aside><MapBoard map={map} /></aside>}<div>{cut.map(([t, lo, name], k) => { const r = ok.filter((x) => x.win >= lo && (k === 0 || x.win < cut[k - 1][1])); return r.length ? <section key={t} class={'tier t' + t}><h2>{t}<small>{name}</small></h2><ul>{r.map((x) => <li key={x.id}><button class={cls(x.id)} title={tip(x.id, L(`${num(x.n)} пиков, побед ${pct(x.wr)}, банов ${num(x.ban)}`, `${num(x.n)} picks, ${pct(x.wr)} wins, ${num(x.ban)} bans`))} onClick={() => go(x.id)}><Face id={x.id} /><b>{nm(x.id)}</b><span>{dec(x.win * 100)}%</span><small>{num(x.n)}</small></button></li>)}</ul></section> : null; })}
+    <div class="metagrid">{map && <aside><MapBoard map={map} /></aside>}<div>{cut.map(([t, lo, name], k) => { const r = ok.filter((x) => x.win >= lo && (k === 0 || x.win < cut[k - 1][1])); return r.length ? <section key={t} class={'tier t' + t}><h2>{t}<small>{name}</small></h2><ul>{r.map((x) => <li key={x.id}><button class={cls(x.id)} title={tip(x.id, L(`${num(x.n)} пиков, побед ${pct(x.wr)}, банов ${num(x.ban)}`, `${num(x.n)} picks, ${pct(x.wr)} wins, ${num(x.ban)} bans`))} onClick={() => go(x.id)}><Face id={x.id} /><b>{nm(x.id)}</b><span>{dec(x.win * 100)}%<Trend v={trendOf(model, x.i, mi)} /></span><small>{num(x.n)}</small></button></li>)}</ul></section> : null; })}
       {few.length > 0 && <section class="tier few"><h2>?<small>{L('мало данных, меньше 30 пиков', 'not enough data, under 30 picks')}</small></h2><ul>{few.map((x) => <li key={x.id}><button class={cls(x.id)} title={tip(x.id)} onClick={() => go(x.id)}><Face id={x.id} dim /><b>{nm(x.id)}</b><small>{num(x.n)}</small></button></li>)}</ul></section>}</div></div></main>;
 }
 /** from: страницу открыли из меты, туда же и возвращаемся. */
@@ -70,10 +71,12 @@ export function BrawlersPage({ model, place, setPlace, backToMeta }: { model: Mo
   const b = know && build({ map, mode: v.mode, self: know, foes: [], allies: [] }, catalogOf(model, id), null, abilityName), st = model.stat[id];
   const List = ({ t, r }: { t: string; r: { x: number; z: number; n: number }[] }) => <section class="plist"><h2>{t}</h2>{r.length ? <ul>{r.map((y) => <li key={y.x}><button onClick={() => setId(y.x)}><Face id={y.x} /><b>{nm(y.x)}</b><span class={y.z >= 0 ? 'good' : 'bad'}>{pp(y.z)}</span><small>{num(y.n)}</small></button></li>)}</ul> : <p class="wait">{L('Пока мало общих боёв.', 'Not enough shared battles yet.')}</p>}</section>;
   return <main class="page one"><header class="top"><div class="backs">{place.from && <button class="act" onClick={backToMeta}>{L('Назад к мете', 'Back to meta')}</button>}<button class="act ghost" onClick={() => setId(null)}>{L('Все бойцы', 'All brawlers')}</button></div><MapSelect model={model} v={mi} set={setMi} /></header>
-    <div class="hero"><Face id={id} size={112} /><div><h1>{nm(id)}</h1><p>{know && clsName(know.cls)}</p>{st && <p>{L(`За раунд: ${dec(st[0])} убийства, ${dec(st[1])} смерти, ${num(Math.round(st[2] / 100) * 100)} урона`, `Per round: ${dec(st[0])} takedowns, ${dec(st[1])} deaths, ${num(Math.round(st[2] / 100) * 100)} damage`)}{st[3] > 3000 ? L(`, ${num(Math.round(st[3] / 100) * 100)} лечения`, `, ${num(Math.round(st[3] / 100) * 100)} healing`) : ''}</p>}</div></div>
+    <div class="hero"><Face id={id} size={112} /><div><h1>{nm(id)} <Trend v={trendOf(model, i, null)} /></h1><p>{know && clsName(know.cls)}</p>{st && <p>{L(`За раунд: ${dec(st[0])} убийства, ${dec(st[1])} смерти, ${num(Math.round(st[2] / 100) * 100)} урона`, `Per round: ${dec(st[0])} takedowns, ${dec(st[1])} deaths, ${num(Math.round(st[2] / 100) * 100)} damage`)}{st[3] > 3000 ? L(`, ${num(Math.round(st[3] / 100) * 100)} лечения`, `, ${num(Math.round(st[3] / 100) * 100)} healing`) : ''}</p>}</div></div>
     <div class="cols"><List t={L('Кого контрит', 'Counters')} r={vs.filter((x) => x.z > 0).slice(0, 8)} /><List t={L('Кто его контрит', 'Countered by')} r={vs.filter((x) => x.z < 0).reverse().slice(0, 8)} /><List t={L('С кем сильнее', 'Better with')} r={wi.filter((x) => x.z > 0).slice(0, 8)} />
       <section class="plist"><h2>{L('Лучшие карты', 'Best maps')}</h2><ul>{onMaps.slice(0, 8).map((r) => <li key={r.k}><button onClick={() => setMi(r.k)}><span class={'mode m-' + r.m.mode} /><b>{mapName(r.m.name)}</b><span class={r.t.z >= 0 ? 'good' : 'bad'}>{pct(r.t.win)}</span><small>{num(r.t.n)}</small></button></li>)}</ul></section></div>
     <p class="note">{L('Матчапы и связки считаются отдельно от силы бойца, в режиме выбранной карты. Число справа: сколько общих боёв в данных.', 'Matchups and pairings are measured apart from raw strength, in the mode of the chosen map. The number on the right is how many shared battles there are.')}</p>
+    {!know && <p class="note">{L('Боец новый: статистика считается по боям, а сборки для него пока нет.', 'New brawler: stats come from battles, but there is no build for it yet.')}</p>}
+    {know && <Stale model={model} id={id} />}
     {b && map && <section class="kit solo"><div><h3>{L(`Сборка на карте «${mapName(map.name)}»`, `Build on ${mapName(map.name)}`)}</h3><dl><dt>{L('Гаджет', 'Gadget')}</dt><dd><b>{b.gadget.name}</b> {b.gadget.text}{b.gadget.why && <q>{b.gadget.why}</q>}</dd><dt>{L('Пассивка', 'Star Power')}</dt><dd><b>{b.star.name}</b> {b.star.text}{b.star.why && <q>{b.star.why}</q>}</dd><dt>{L('Снаряжение', 'Gears')}</dt><dd>{b.gears.map((g) => g.name).join(', ')}</dd></dl><p class="note">{L('Без составов это общий вариант. В драфте сборка учитывает врагов и союзников.', 'This is the general version. In a draft the build accounts for both teams.')}</p></div></section>}</main>;
 }
 export async function fetchProfile(tag: string): Promise<Profile> {
@@ -121,5 +124,6 @@ export function AccountPage({ model, acc, setAcc, trial, setTrial }: { model: Mo
       {show && <ul class="roster small">{model.ids.map((id) => <li key={id}><button class={trial.has(id) ? 'on' : ''} aria-pressed={trial.has(id)} onClick={() => { const t = new Set(trial); t.has(id) ? t.delete(id) : t.add(id); setTrial(t); store.set('bs-trial', [...t]); }}><Face id={id} /><b>{nm(id)}</b></button></li>)}</ul>}</section>
     <p class="note">{L('Поправки за прокачку и опыт это оценка, они ограничены и показаны в причинах совета.', 'Adjustments for upgrades and experience are estimates. They are capped and shown among the reasons.')}</p></main>;
 }
+export const Stale = ({ model, id }: { model: Model; id: number }) => { const p = stalePatch(model, id); return p ? <p class="note warn">{L(`Баланс от ${new Date(p.date).toLocaleDateString('ru-RU')} изменил бойца, сборка может устареть.`, `The ${new Date(p.date).toLocaleDateString('en-GB')} balance changed this brawler, the build may be outdated.`)}</p> : null; };
 /** Обязательная подпись: правила Supercell о фан-контенте и лицензия вики. */
 export const Footer = () => <footer><p>{L('Материал неофициальный и не одобрен Supercell.', 'This material is unofficial and is not endorsed by Supercell.')} <a href="https://www.supercell.com/fan-content-policy" target="_blank" rel="noreferrer">{L('Правила о фан-контенте', 'Fan Content Policy')}</a>. {L('Механика и названия: вики Brawl Stars (CC BY-SA). Картинки: Brawlify CDN.', 'Mechanics and names: Brawl Stars wiki (CC BY-SA). Images: Brawlify CDN.')}</p></footer>;

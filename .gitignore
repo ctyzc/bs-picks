@@ -9,3 +9,6 @@ web/public/model.json
 web/.env*.local
 .data.tmp/
 .data.bad/
+.data.sync/
+.data.sync2/
+web/public/extra/

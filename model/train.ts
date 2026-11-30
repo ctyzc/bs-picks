@@ -94,6 +94,7 @@ writeFileSync(`${DIR}/model.json`, JSON.stringify({
   stat: Object.fromEntries(Object.entries(stat).map(([id, c]) => [id, c.slice(1).map((x) => +(x / Math.max(1, c[0])).toFixed(2))])),
   trial: Object.entries(trial).filter(([, [c, b]]) => c >= 8 && b / c >= 0.08 && b >= 2).sort((x, y) => y[1][1] - x[1][1]).slice(0, 8).map(([id]) => +id),
   buffies: existsSync(`${DIR}/buffies.json`) ? JSON.parse(readFileSync(`${DIR}/buffies.json`, 'utf8')) : {},
+  extra: existsSync(`${DIR}/extra/extra.json`) ? JSON.parse(readFileSync(`${DIR}/extra/extra.json`, 'utf8')) : undefined,
   catalog,
   info: { sets: samples.length, from: days[0], to: days.at(-1), byRank, byMode: Object.fromEntries(modes.map((m, i) => [m, byMode[i]])),
     test: { n: te.length, base: { logloss: base.logloss, acc: base.acc }, model: { logloss: final.logloss, acc: final.acc, pairs: best.m, syn: best.c }, calib: final.calib } },

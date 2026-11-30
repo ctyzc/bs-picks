@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { GameMap } from '../engine/knowledge.ts';
 import { L } from '../engine/i18n.ts';
-import { img, nm } from './data.ts';
+import { dec, img, mapUrl, nm } from './data.ts';
 
 export function Face({ id, size, dim }: { id: number; size?: number; dim?: boolean }) {
   const [bad, setBad] = useState(false);
@@ -9,7 +9,7 @@ export function Face({ id, size, dim }: { id: number; size?: number; dim?: boole
     {bad ? <b>{nm(id).slice(0, 2)}</b> : <img src={img(id)} alt="" loading="lazy" draggable={false} onError={() => setBad(true)} />}
   </span>;
 }
-export const mapImg = (id: number) => `./maps/${id}.png`;
+export const mapImg = mapUrl;
 /** Картинка карты (Brawlify CDN, все в одной теме); в драфте поверх стоят портреты команд. */
 export function MapBoard({ map, us, them }: { map: GameMap; us?: (number | null)[]; them?: (number | null)[] }) {
   if (!us || !them) return <img class="board" src={mapImg(map.id)} width={690} height={1050} alt="" loading="lazy" draggable={false} />;
@@ -22,3 +22,5 @@ export function MapBoard({ map, us, them }: { map: GameMap; us?: (number | null)
   </svg>;
 }
 export const Icon = ({ d }: { d: string }) => <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+/** Стрелка недели. Есть только там, где изменение больше случайного. */
+export const Trend = ({ v }: { v: number }) => (v ? <span class={'trend ' + (v > 0 ? 'up' : 'down')} title={L(`за неделю ${v > 0 ? '+' : '−'}${dec(Math.abs(v))} п. п.`, `${v > 0 ? '+' : '−'}${dec(Math.abs(v))} pp this week`)} aria-label={v > 0 ? L('растёт', 'rising') : L('падает', 'falling')}>{v > 0 ? '▲' : '▼'}</span> : null);

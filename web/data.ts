@@ -10,9 +10,16 @@ import { parseKnowledge, type GameMap } from '../engine/knowledge.ts';
 import { entry } from '../engine/search-text.ts';
 import { decode, type CatalogItem, type Model, type RawModel } from '../engine/model.ts';
 import { MODEL_URL } from './config.ts';
+import { applyExtra, seasonMaps as season } from './extra.ts';
 
 export const KNOW = parseKnowledge(knowledgeText, knowledgeEn);
 export const MAPS = mapsJson as unknown as GameMap[];
+const REMOTE = new Set<number>(), BLANK = new Set<number>();
+const NO_IMAGE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690 1050"><rect width="690" height="1050" fill="#262932"/><text x="345" y="560" font-size="120" fill="#5c6270" text-anchor="middle">?</text></svg>');
+export const mapUrl = (id: number) => (BLANK.has(id) ? NO_IMAGE : REMOTE.has(id) ? `${MODEL_URL.replace(/\/[^/]*$/, '')}/extra/maps/${id}.png` : `./maps/${id}.png`);
+export const seasonMaps = (m: Model) => season(MAPS, m);
+/** Изменение за неделю в процентных пунктах: сначала по карте, иначе общее; 0 — нет или случайность. */
+export const trendOf = (m: Model, i: number, mi: number | null) => (mi !== null && m.trend?.map[mi]?.[i]) || m.trend?.all[i] || 0;
 export const nm = (id: number) => NAMES[id]?.[lang === 'ru' ? 0 : 1] ?? `№${id}`;
 export const mapName = (name: string) => (lang === 'ru' ? MAPS_RU[name] ?? name : name);
 const MODES_EN: Record<string, string> = { gemGrab: 'Gem Grab', brawlBall: 'Brawl Ball', heist: 'Heist', bounty: 'Bounty', knockout: 'Knockout', hotZone: 'Hot Zone' };
@@ -29,7 +36,7 @@ export let raw: RawModel | null = null;
 export async function loadModel(): Promise<Model> {
   const urls = import.meta.env.DEV ? ['./model.json', MODEL_URL] : [MODEL_URL];
   for (const u of urls) {
-    try { const r = await fetch(u); if (r.ok) { raw = (await r.json()) as RawModel; return decode(raw); } } catch { /* следующий источник */ }
+    try { const r = await fetch(u); if (r.ok) { raw = (await r.json()) as RawModel; applyExtra(raw.extra, { maps: MAPS, mapsRu: MAPS_RU, names: NAMES, abilities: abilitiesRu as Record<string, string>, remote: REMOTE, blank: BLANK }); return decode(raw); } } catch { /* следующий источник */ }
   }
   throw new Error('нет данных');
 }

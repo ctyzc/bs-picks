@@ -5,7 +5,8 @@ export interface RawModel {
   trend?: { all: number[]; map: number[][]; from: string | null }; patches?: { date: string; name: string; brawlers?: number[] }[];
   str: number[][]; pick: number[][]; win: number[][]; ban: number[][];
   synG: string; synM: string; matG: string; matM: string; nVs: string; nWith: string;
-  stat: Record<string, number[]>; trial: number[]; buffies?: Record<string, number[]>; catalog: CatalogItem[] | null;
+  stat: Record<string, number[]>; extra?: { maps: Record<string, { id: number; name: string; mode: string; ru?: string; img: boolean; grid?: string[]; f?: Record<string, number>; z?: Record<string, number> }>; brawlers: Record<string, { en: string; ru?: string; cls?: string; abilities: Record<string, string> }> };
+  trial: number[]; buffies?: Record<string, number[]>; catalog: CatalogItem[] | null;
   info: { sets: number; from: string; to: string; byRank: Record<string, number>; byMode: Record<string, number>;
     test: { n: number; base: { logloss: number; acc: number }; model: { logloss: number; acc: number; pairs: number; syn?: number }; calib: { n: number; said: number; was: number }[] } };
 }

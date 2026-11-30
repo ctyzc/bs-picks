@@ -5,7 +5,8 @@ import type { Side } from '../engine/draft.ts';
 import { entry, find } from '../engine/search-text.ts';
 import { MAPS_RU, MODES_RU } from '../knowledge/names.ts';
 import { L } from '../engine/i18n.ts';
-import { mapName, MAPS, modeName } from './data.ts';
+import { mapName, modeName, seasonMaps } from './data.ts';
+import type { Model } from '../engine/model.ts';
 import { Icon, mapImg } from './parts.tsx';
 import type { Act, DraftState } from './state.ts';
 
@@ -26,8 +27,9 @@ export function CoinScreen({ map, act }: { map: GameMap; act: Dispatch }) {
 }
 
 /** Первый экран: поиск карты. Печатать можно сразу, список под полем свой. */
-export function MapSearch({ s, act }: { s: DraftState; act: Dispatch }) {
-  return <MapPicker maps={MAPS} onPick={(m) => act({ t: 'map', id: m.id })}>
+export function MapSearch({ model, s, act }: { model: Model; s: DraftState; act: Dispatch }) {
+  const maps = useMemo(() => seasonMaps(model), [model]);
+  return <MapPicker maps={maps} onPick={(m) => act({ t: 'map', id: m.id })}>
     {s.coin && <button class="coin small" aria-label={L('Сменить монетку', 'Change the coin')} title={coinText(s.first)} onClick={() => act({ t: 'toCoin' })}><img src={coinSrc(s.first)} width={308} height={308} alt="" draggable={false} /></button>}
   </MapPicker>;
 }

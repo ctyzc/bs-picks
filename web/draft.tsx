@@ -10,6 +10,7 @@ import { abilityName, brawlerEntries, catalogOf, dec, KNOW, mapName, MAPS, modeN
 import { Face, Icon, MapBoard } from './parts.tsx';
 import { BrawlerSearch } from './search.tsx';
 import { CoinScreen, MapSearch } from './start.tsx';
+import { Stale } from './pages.tsx';
 import { blocked, nextSlot, shareUrl, stage, store, useDraft, type DraftState, type Slot } from './state.ts';
 import type { Ask } from './worker.ts';
 
@@ -52,7 +53,7 @@ export function DraftPage({ model, raw, acc, trial, openAccount }: { model: Mode
   // смена хода возвращает к советам; баны соперника вписывают по сетке, советовать там нечего
   const foeBan = slot?.kind === 'ban' && slot.i >= 3;
   useEffect(() => setView('tips'), [st, slot?.kind]);
-  if (!map) return <MapSearch s={s} act={act} />;
+  if (!map) return <MapSearch model={model} s={s} act={act} />;
   if (!s.coin) return <CoinScreen map={map} act={act} />;
   const tips = (foeBan ? [] : res?.bans ?? res?.picks ?? res?.threats ?? []).map((a) => model.ids[a.i]);
   const put = (id: number) => act({ t: 'put', id });
@@ -192,6 +193,8 @@ function Summary({ model, map, s, act, acc }: { model: Model; map: GameMap; s: D
   if (s.me === null) return <div class="summary"><p class="plan">{plan(map, us)}</p><WhoMe s={s} act={act} /><p class="note">{L('Отметь своего бойца, и я покажу твою сборку.', 'Mark your brawler to see your build.')}</p></div>;
   const id = us[s.me], b = myBuild(model, map, s, id, acc.mine), v = them.map((t) => [t, mat(id, t)] as const).sort((x, y) => y[1] - x[1]), hunt = v[0], fear = v[2];
   return <div class="summary"><p class="plan">{plan(map, us)}</p>
+    {!b && <p class="note">{L('Боец новый, сборки для него пока нет.', 'New brawler, there is no build for it yet.')}</p>}
+    {b && <Stale model={model} id={id} />}
     {b && <article class="kit mine"><Face id={id} /><div><h3>{L('Твоя сборка', 'Your build')}: {nm(id)}</h3>
       <dl><dt>{L('Гаджет', 'Gadget')}</dt><dd><b>{b.gadget.name}</b> {b.gadget.text}{b.gadget.why && <q>{b.gadget.why}</q>}{b.gadget.better && <q class="lack">{L(`лучше подошёл бы ${b.gadget.better}, но он не куплен`, `${b.gadget.better} would fit better, but you don't own it`)}</q>}{b.gadget.close && <q>{L('второй почти не хуже', 'the other one is almost as good')}</q>}</dd>
         <dt>{L('Пассивка', 'Star Power')}</dt><dd><b>{b.star.name}</b> {b.star.text}{b.star.why && <q>{b.star.why}</q>}{b.star.better && <q class="lack">{L(`лучше подошла бы ${b.star.better}, но она не куплена`, `${b.star.better} would fit better, but you don't own it`)}</q>}{b.star.close && <q>{L('вторая почти не хуже', 'the other one is almost as good')}</q>}</dd>
