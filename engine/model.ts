@@ -1,12 +1,13 @@
 // Загруженная модель и быстрые таблицы для одной карты.
 export interface RawModel {
   v: number; built: string; patch?: { date: string; name: string }; q: number; ids: number[]; modes: string[];
-  maps: { id: number; name: string; mode: string; n: number }[];
+  maps: { id: number; name: string; mode: string; n: number; recent?: number }[];
+  trend?: { all: number[]; map: number[][]; from: string | null }; patches?: { date: string; name: string; brawlers?: number[] }[];
   str: number[][]; pick: number[][]; win: number[][]; ban: number[][];
   synG: string; synM: string; matG: string; matM: string; nVs: string; nWith: string;
   stat: Record<string, number[]>; trial: number[]; buffies?: Record<string, number[]>; catalog: CatalogItem[] | null;
   info: { sets: number; from: string; to: string; byRank: Record<string, number>; byMode: Record<string, number>;
-    test: { n: number; base: { logloss: number; acc: number }; model: { logloss: number; acc: number; pairs: number }; calib: { n: number; said: number; was: number }[] } };
+    test: { n: number; base: { logloss: number; acc: number }; model: { logloss: number; acc: number; pairs: number; syn?: number }; calib: { n: number; said: number; was: number }[] } };
 }
 export interface CatalogItem { id: number; name: string; starPowers: { id: number; name: string }[]; gadgets: { id: number; name: string }[]; hyperCharges?: { id: number; name: string }[]; gears: { id: number; name: string }[] }
 
