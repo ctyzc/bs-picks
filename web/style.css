@@ -82,3 +82,4 @@ button,select,.field,.auto,.drop li,.seg label { transition:transform .22s cubic
 .outcome { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; } .outcome small { color:var(--muted); flex-basis:100%; } .act.win { background:var(--us); color:#fff; }
 @media (max-width:760px) { .forme { grid-template-columns:1fr 1fr; gap:10px; } .forme h3 { font-size:14px; } .fm { gap:8px; padding:4px 8px 4px 7px; min-height:54px; } .fm .face { width:34px; height:34px; } .fm b { font-size:14px; } .fm small { font-size:12px; } }
 .mystats .row span:not(.face) { flex:none; } .mystats .row.row span:not(.face) { font-family:var(--show); font-size:15px; } .advice .outcome .act { margin-left:0; } .outcome span { margin-right:6px; }
+@media (max-width:760px) { .outcome > span { flex-basis:100%; margin:0; } .outcome .act { flex:1; } }
