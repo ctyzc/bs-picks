@@ -1,12 +1,13 @@
 // Прокси профиля игрока. Ключ API живёт только в секрете BS_API_KEY и наружу не уходит.
-export interface Env { BS_API_KEY: string; BS_API_BASE?: string; ORIGINS: string; RL?: { limit(o: { key: string }): Promise<{ success: boolean }> } }
+import { cron, goodKey, load, poll, track, untrack, type DB, type Fetcher } from './history.ts';
+export interface Env { DB?: DB; BS_API_KEY: string; BS_API_BASE?: string; ORIGINS: string; RL?: { limit(o: { key: string }): Promise<{ success: boolean }> } }
 const TAG = /^[0289PYLQGRJCUV]{3,12}$/;
 const TTL = 300;
 
 const origins = (env: Env) => env.ORIGINS.split(',').map((s) => s.trim());
 function head(req: Request, env: Env, extra: Record<string, string> = {}) {
   const o = req.headers.get('Origin') ?? '';
-  return { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin', ...(origins(env).includes(o) ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'GET' } : {}), ...extra };
+  return { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin', ...(origins(env).includes(o) ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'GET, PUT, DELETE', 'Access-Control-Allow-Headers': 'Content-Type, X-Key', 'Access-Control-Max-Age': '86400' } : {}), ...extra };
 }
 const fail = (req: Request, env: Env, status: number, error: string) => new Response(JSON.stringify({ error }), { status, headers: head(req, env, { 'Cache-Control': 'no-store' }) });
 
@@ -17,14 +18,33 @@ export function slim(p: Record<string, any>) {
     brawlers: (p.brawlers ?? []).map((b: Record<string, any>) => ({ id: b.id, name: b.name, power: b.power, trophies: b.trophies, highestTrophies: b.highestTrophies, prestigeLevel: b.prestigeLevel,
       gadgets: ids(b.gadgets), starPowers: ids(b.starPowers), gears: ids(b.gears), hyperCharges: ids(b.hyperCharges), buffies: b.buffies })) };
 }
+const fetcher = (env: Env): Fetcher => async (path) => {
+  const r = await fetch((env.BS_API_BASE ?? 'https://bsproxy.royaleapi.dev/v1') + path, { headers: { Authorization: `Bearer ${env.BS_API_KEY}` }, signal: AbortSignal.timeout(8000) });
+  return { status: r.status, body: r.ok ? await r.json() : (await r.body?.cancel(), null) };
+};
+async function history(req: Request, env: Env, kind: string, tag: string): Promise<Response> {
+  const ok = (o: unknown) => new Response(JSON.stringify(o), { headers: head(req, env, { 'Cache-Control': 'no-store' }) });
+  if (!env.DB) return fail(req, env, 503, 'история выключена');
+  if (env.RL && !(await env.RL.limit({ key: 'h' + (req.headers.get('CF-Connecting-IP') ?? 'x') })).success) return fail(req, env, 429, 'слишком часто');
+  try {
+    if (kind === 'stats') { const state = await poll(env.DB, fetcher(env), tag, Date.now()); return state === 'none' ? fail(req, env, 404, 'аккаунт не подключён') : ok({ battles: await load(env.DB, tag) }); }
+    const key = req.headers.get('X-Key');
+    if (!goodKey(key)) return fail(req, env, 400, 'неверный ключ');
+    if (req.method === 'DELETE') return (await untrack(env.DB, tag, key)) ? ok({ ok: true }) : fail(req, env, 403, 'история заведена не из этого браузера');
+    const r = await track(env.DB, tag, key, Date.now());
+    return r.ok ? ok(r) : fail(req, env, 507, 'мест больше нет');
+  } catch { return fail(req, env, 500, 'ошибка базы'); }
+}
 export async function handle(req: Request, env: Env, cache?: Cache): Promise<Response> {
   const u = new URL(req.url);
-  if (req.method !== 'GET') return fail(req, env, 405, 'только GET');
-  const m = /^\/player\/([^/]+)$/.exec(u.pathname);
+  const m = /^\/(player|stats|track)\/([^/]+)$/.exec(u.pathname), kind = m?.[1];
   if (!m) return fail(req, env, 404, 'нет такого адреса');
+  if (!['GET', ...(kind === 'track' ? ['PUT', 'DELETE'] : []), 'OPTIONS'].includes(req.method) || (kind === 'track' && req.method === 'GET')) return fail(req, env, 405, 'такой метод не поддерживается');
   if (!origins(env).includes(req.headers.get('Origin') ?? '')) return fail(req, env, 403, 'чужой сайт');
-  const tag = m[1].toUpperCase();
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: head(req, env) });
+  const tag = m[2].toUpperCase();
   if (!TAG.test(tag)) return fail(req, env, 400, 'неверный тег');
+  if (kind !== 'player') return history(req, env, kind!, tag);
   const key = new Request(`https://cache.local/player/${tag}`);
   const hit = await cache?.match(key);
   if (hit) return new Response(await hit.text(), { status: 200, headers: head(req, env) });
@@ -37,4 +57,6 @@ export async function handle(req: Request, env: Env, cache?: Cache): Promise<Res
   await cache?.put(key, new Response(body, { headers: { 'Cache-Control': `max-age=${TTL}` } }));
   return new Response(body, { headers: head(req, env) });
 }
-export default { fetch: (req: Request, env: Env) => handle(req, env, (globalThis as any).caches?.default as Cache | undefined) };
+export default {
+  scheduled: async (_: unknown, env: Env) => { if (env.DB) await cron(env.DB, fetcher(env), Date.now()); },
+  fetch: (req: Request, env: Env) => handle(req, env, (globalThis as any).caches?.default as Cache | undefined) };
