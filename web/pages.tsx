@@ -16,7 +16,7 @@ import { ForMe, MyStats } from './forme.tsx';
 import { grade, MIN_PICKS, order, valueOf, type Sort } from '../engine/metasort.ts';
 import { nextMark } from '../engine/marks.ts';
 import { setMark, useMarks } from './marks.ts';
-import { Transfer } from './transfer.tsx';
+import { GoogleButton, type Auth } from './auth.tsx';
 import { favsOn } from '../engine/favs.ts';
 import { toggleFav, useFavs } from './favs.ts';
 import { HoldMenu, useHold } from './hold.tsx';
@@ -132,11 +132,23 @@ export interface Accounts { mine: Profile | null; mates: (Profile | null)[] }
 /** Языки: подсказки и игровые названия выбираются отдельно. */
 export interface Langs { ui: Lang; names: Lang; setUi: (l: Lang) => void; setNames: (l: Lang) => void }
 const LangPick = ({ label, v, set }: { label: string; v: Lang; set: (l: Lang) => void }) => <div class="langrow"><span>{label}</span><div class="seg" role="group" aria-label={label}>{(['ru', 'en'] as const).map((x) => <button key={x} lang={x} aria-pressed={v === x} onClick={() => set(x)}>{NATIVE[x]}</button>)}</div></div>;
-const LangSection = ({ langs }: { langs: Langs }) => <section class="langs"><h2>{L('Язык', 'Language')}</h2>
+const LangSection = ({ langs, synced }: { langs: Langs; synced: boolean }) => <section class="langs"><h2>{L('Язык', 'Language')}</h2>
   <LangPick label={L('Подсказки и интерфейс', 'Tips and interface')} v={langs.ui} set={langs.setUi} />
   <LangPick label={L('Названия бойцов, карт и режимов', 'Brawler, map and mode names')} v={langs.names} set={langs.setNames} />
-  <p class="sub">{L('Хранится в этом браузере.', 'Saved in this browser.')}</p></section>;
-export function AccountPage({ model, acc, st, setAcc, trial, setTrial, langs }: { model: Model; acc: Accounts; st: Stats; setAcc: (a: Accounts) => void; trial: Set<number>; setTrial: (t: Set<number>) => void; langs: Langs }) {
+  <p class="sub">{synced ? L('Сохраняется в аккаунте Google и работает на всех твоих устройствах.', 'Saved to your Google account and used on all your devices.') : L('Хранится в этом браузере.', 'Saved in this browser.')}</p></section>;
+/** Вход через Google: зачем он, что хранится, выход и удаление. */
+function SignIn({ auth }: { auth: Auth }) {
+  if (auth.state === 'off') return null;
+  const err = auth.error === 'denied' ? L('Google не подтвердил вход. Попробуй ещё раз.', 'Google did not confirm the sign-in. Try again.') : auth.error === 'net' ? L('Нет связи с сервером входа. Здесь всё работает, синхронизация продолжится позже.', 'Cannot reach the sign-in server. Everything here still works; syncing resumes later.') : null;
+  const erase = async () => { if (confirm(L('Удалить из аккаунта сайта тег, избранное, отметки, языки и историю боёв? Это нельзя отменить. На этом устройстве настройки останутся.', 'Delete your tag, favourites, marks, languages and battle history from the site account? This cannot be undone. Settings on this device stay.')) && !(await auth.erase())) alert(L('Не получилось удалить: нет связи с сервером.', 'Could not delete: cannot reach the server.')); };
+  return <section class="signin"><h2>{L('Вход', 'Sign-in')}</h2>
+    {auth.state === 'in' ? <><p>{L('Ты вошёл через Google. Тег, избранное, отметки и языки сохраняются в аккаунте и открываются на других устройствах.', 'You are signed in with Google. Your tag, favourites, marks and languages are saved to the account and open on your other devices.')}</p>
+      <div class="chips"><button class="act ghost" onClick={() => void auth.signOut()}>{L('Выйти', 'Sign out')}</button><button class="act ghost danger" onClick={() => void erase()}>{L('Удалить мои данные', 'Delete my data')}</button></div></>
+      : <><p>{L('Войди через Google, чтобы тег, избранное, отметки и языки были на всех устройствах. От Google сайт получает только подтверждение входа: почту, имя и пароль он не хранит.', 'Sign in with Google to keep your tag, favourites, marks and languages on all devices. The site only gets a sign-in confirmation from Google: it does not store your email, name or password.')}</p>
+        {auth.state === 'busy' ? <p class="wait">{L('Вхожу…', 'Signing in…')}</p> : <GoogleButton onCredential={(c) => void auth.signIn(c)} locale={lang} />}</>}
+    {err && <p class="err" role="alert">{err}</p>}</section>;
+}
+export function AccountPage({ model, acc, st, setAcc, trial, setTrial, langs, auth }: { model: Model; acc: Accounts; st: Stats; setAcc: (a: Accounts) => void; trial: Set<number>; setTrial: (t: Set<number>) => void; langs: Langs; auth: Auth }) {
   const [busy, setBusy] = useState<number | null>(null), [err, setErr] = useState<[number, string] | null>(null), [show, setShow] = useState(false);
   const load = async (slot: number, text: string) => {
     const tag = cleanTag(text); if (!tag) return setErr([slot, L('Тег состоит из цифр 0, 2, 8, 9 и букв PYLQGRJCUV.', 'A tag has the digits 0, 2, 8, 9 and letters PYLQGRJCUV.')]);
@@ -162,8 +174,8 @@ export function AccountPage({ model, acc, st, setAcc, trial, setTrial, langs }: 
     const polish = list.filter((x) => x.r.playable && !x.r.trial && x.r.missing.length).map((x) => ({ ...x, s: model.maps.reduce((a, _, mi) => Math.max(a, model.pick[mi][model.ix.get(x.id)!] >= 30 ? model.str[mi][model.ix.get(x.id)!] : -9), -9) })).sort((a, b) => b.s - a.s).slice(0, 6);
     return { can, todo, polish };
   }, [p, model, trial, lang]);
-  if (!API) return <main class="page"><h1>{L('Настройки', 'Settings')}</h1><LangSection langs={langs} /><h2>{L('Мой аккаунт', 'My account')}</h2><p class="lead">{L('Подключение аккаунта ещё не настроено: нужен сервер профилей на Cloudflare. Мета и сборки работают без него.', 'The profile server is not set up yet. Meta and builds work without it.')}</p></main>;
-  return <main class="page acc"><h1>{L('Настройки', 'Settings')}</h1><LangSection langs={langs} /><header class="top"><div><h2 class="big">{L('Мой аккаунт', 'My account')}</h2><p>{L('Нужен только тег из профиля игры, пароль не нужен. Тег хранится в этом браузере. Вместе с подключением сервер начинает копить историю твоих ранговых боёв: боец, твои урон, убийства и смерти, составы, баны, исход, без тегов других игроков. Отключение удаляет историю.', 'Only the tag from your game profile is needed, no password. It is stored in this browser. Connecting also starts a history of your ranked battles on the server: brawler, your damage, kills and deaths, line-ups, bans and result, without other players’ tags. Disconnecting deletes it.')}</p></div></header>
+  if (!API) return <main class="page"><h1>{L('Настройки', 'Settings')}</h1><SignIn auth={auth} /><LangSection langs={langs} synced={auth.state === 'in'} /><h2>{L('Мой аккаунт', 'My account')}</h2><p class="lead">{L('Подключение аккаунта ещё не настроено: нужен сервер профилей на Cloudflare. Мета и сборки работают без него.', 'The profile server is not set up yet. Meta and builds work without it.')}</p></main>;
+  return <main class="page acc"><h1>{L('Настройки', 'Settings')}</h1><SignIn auth={auth} /><LangSection langs={langs} synced={auth.state === 'in'} /><header class="top"><div><h2 class="big">{L('Мой аккаунт', 'My account')}</h2><p>{L('Нужен только тег из профиля игры, пароль не нужен. Тег хранится в этом браузере. Вместе с подключением сервер начинает копить историю твоих ранговых боёв: боец, твои урон, убийства и смерти, составы, баны, исход, без тегов других игроков. Отключение удаляет историю.', 'Only the tag from your game profile is needed, no password. It is stored in this browser. Connecting also starts a history of your ranked battles on the server: brawler, your damage, kills and deaths, line-ups, bans and result, without other players’ tags. Disconnecting deletes it.')}</p></div></header>
     {[0].map((slot) => { const pr = slot === 0 ? acc.mine : acc.mates[slot - 1]; return <form key={slot} class="tag" onSubmit={(e) => { e.preventDefault(); void load(slot, (e.currentTarget.elements.namedItem('tag') as HTMLInputElement).value); }}>
       <label>{slot === 0 ? L('Твой тег', 'Your tag') : L(`Тиммейт ${slot}, если играете вместе`, `Teammate ${slot}, if you play together`)}<input name="tag" placeholder="#2PP0LYQ" key={pr?.tag ?? ''} defaultValue={pr?.tag ?? ''} autocapitalize="characters" autocomplete="off" spellcheck={false} /></label>
       <button class="act" disabled={busy !== null}>{busy === slot ? L('Загружаю…', 'Loading…') : pr ? L('Обновить', 'Refresh') : L('Подключить', 'Connect')}</button>{pr && <button type="button" class="act ghost" onClick={() => drop(slot)}>{L('Отключить', 'Disconnect')}</button>}
@@ -173,8 +185,7 @@ export function AccountPage({ model, acc, st, setAcc, trial, setTrial, langs }: 
     {up && p && <><section class="plist"><h2>{L('Что качать дальше', 'What to upgrade next')}</h2><p class="sub">{L(`Кто сильнее всего добавит вариантов на картах сезона. Сейчас тебе доступно ${up.can.size}.`, `Who adds the most options on this season's maps. You have ${up.can.size} available.`)}</p><ul>{up.todo.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b><small>{x.maps.join(', ')}</small></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section>
       <section class="plist"><h2>{L('Что докупить сильным бойцам', 'What to buy for strong brawlers')}</h2><ul>{up.polish.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section></>}
     <section class="plist"><h2>{L('Бесплатные бойцы сезона', 'Free brawlers this season')}</h2><p class="sub">{trial.size ? L('Они доступны всем в полной прокачке. Если список неверный, поправь.', 'Everyone gets them fully upgraded. Fix the list if it is wrong.') : L('Пока не определены по боям. Отметь их сам по экрану игры.', 'Not detected from battles yet. Mark them from the game screen.')}</p><div class="chips">{[...trial].map((id) => <span key={id}>{nm(id)}</span>)}<button class="act ghost" onClick={() => setShow(!show)}>{show ? L('Готово', 'Done') : L('Изменить', 'Edit')}</button></div>
-      {show && <ul class="roster small">{model.ids.map((id) => <li key={id}><button class={trial.has(id) ? 'on' : ''} aria-pressed={trial.has(id)} onClick={() => { const t = new Set(trial); t.has(id) ? t.delete(id) : t.add(id); setTrial(t); store.set('bs-trial', [...t]); }}><Face id={id} /><b>{nm(id)}</b></button></li>)}</ul>}</section>
-    <Transfer /></main>;
+      {show && <ul class="roster small">{model.ids.map((id) => <li key={id}><button class={trial.has(id) ? 'on' : ''} aria-pressed={trial.has(id)} onClick={() => { const t = new Set(trial); t.has(id) ? t.delete(id) : t.add(id); setTrial(t); store.set('bs-trial', [...t]); }}><Face id={id} /><b>{nm(id)}</b></button></li>)}</ul>}</section></main>;
 }
 export const Stale = ({ model, id }: { model: Model; id: number }) => { const p = stalePatch(model, id); return p ? <p class="note warn">{L(`Баланс от ${new Date(p.date).toLocaleDateString('ru-RU')} изменил бойца, сборка может устареть.`, `The ${new Date(p.date).toLocaleDateString('en-GB')} balance changed this brawler, the build may be outdated.`)}</p> : null; };
 /** Обязательная подпись: правила Supercell о фан-контенте и лицензия вики. */

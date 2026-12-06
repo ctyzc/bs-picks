@@ -10,3 +10,5 @@ export function toggleFav(map: number, id: number) { favs = flip(favs, map, id);
 // вторая вкладка не должна затирать избранное первой
 if (typeof window !== 'undefined') window.addEventListener('storage', (e: StorageEvent) => { if (e.key === KEY) { favs = cleanFavs(store.get<unknown>(KEY, {})); tell(); } });
 export function useFavs(): Favs { const [f, set] = useState(favs); useEffect(() => { subs.add(set); set(favs); return () => { subs.delete(set); }; }, []); return f; }
+/** Избранное из аккаунта заменяет здешнее целиком. */
+export function replaceFavs(f: Favs) { favs = cleanFavs(f); store.set(KEY, favs); tell(); }

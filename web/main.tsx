@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import '@fontsource/dela-gothic-one/cyrillic-400.css';
 import '@fontsource/dela-gothic-one/latin-400.css';
 import '@fontsource/golos-text/cyrillic-400.css';
@@ -10,7 +10,10 @@ import './style.css';
 import type { Model } from '../engine/model.ts';
 import { L, lang, names, setLang, setNames, type Lang } from '../engine/i18n.ts';
 import { loadModel, locale, raw } from './data.ts';
-import { AccountPage, BrawlersPage, Footer, MetaPage, type Accounts, type BrawlerPlace, type MetaPlace } from './pages.tsx';
+import { AccountPage, BrawlersPage, fetchProfile, Footer, MetaPage, type Accounts, type BrawlerPlace, type MetaPlace } from './pages.tsx';
+import { useAuth } from './auth.tsx';
+import { replaceMarks, useMarks } from './marks.ts';
+import { replaceFavs, useFavs } from './favs.ts';
 import { startGlow } from './glow.ts';
 import { API } from './config.ts';
 import { store } from './state.ts';
@@ -41,13 +44,23 @@ function App() {
   const [nl, setNl] = useState<Lang>(names);
   const swap = (to: Lang) => { applyLang(to); store.set('bs-lang', to); setL(to); };
   const swapNames = (to: Lang) => { setNames(to); store.set('bs-names', to); setNl(to); };
+  const marks = useMarks(), favs = useFavs(), accRef = useRef(acc); accRef.current = acc;
+  const histKey = store.get<string>('bs-key', '');
+  const auth = useAuth({ tag: acc.mine?.tag ?? null, key: /^[0-9a-f]{32}$/.test(histKey) ? histKey : null, marks, favs, ui: l, names: nl, trial: [...trial].sort((a, b) => a - b) }, async (d) => {
+    if (d.ui) swap(d.ui); if (d.names) swapNames(d.names);
+    replaceMarks(d.marks); replaceFavs(d.favs);
+    if (d.trial) { setTrial(new Set(d.trial)); store.set('bs-trial', d.trial); }
+    // ключ истории раньше тега: тогда история боёв на этом устройстве откроется как своя
+    if (d.key) store.set('bs-key', d.key);
+    if (d.tag && d.tag !== accRef.current.mine?.tag) { try { const p = await fetchProfile(d.tag); setAcc({ ...accRef.current, mine: p }); void st.enable(p.tag); } catch { /* профиль подтянется, когда появится связь */ } }
+  });
   const stale = model && Date.now() - Date.parse(model.built) > 36 * 3600e3;
   if (err) return <div class="splash"><h1>{L('Данные не загрузились', 'The data did not load')}</h1><p>{L('Проверь интернет и попробуй ещё раз.', 'Check your connection and try again.')}</p><button class="act" onClick={load}>{L('Загрузить снова', 'Load again')}</button></div>;
   if (!model) return <div class="splash"><p>{L('Загружаю данные боёв…', 'Loading battle data…')}</p></div>;
   return <><div class="top-bar"><nav aria-label={L('Разделы', 'Sections')}>{tabs().map(([k, n]) => <button key={k} class={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { if (k === 'meta') setMeta((m) => ({ ...m, y: 0 })); setTab(k); scrollTo(0, 0); }}>{n}{k === 'settings' && API && acc.mine ? <i aria-label={L('подключён', 'connected')} /> : null}</button>)}</nav></div>
     {stale && <p class="stale" role="status">{L(`Данные старые: от ${new Date(model.built).toLocaleDateString(locale())}. Советы могут отставать от меты.`, `The data is old: ${new Date(model.built).toLocaleDateString(locale())}. Advice may lag behind the meta.`)}</p>}
     <div class="view" key={tab + l + nl}>
-      {tab === 'meta' ? <MetaPage model={model} mine={acc.mine} trial={trial} st={st} place={meta} setPlace={setMeta} open={(id, mi) => { setBrawler({ id, mi, from: true }); setTab('brawlers'); scrollTo(0, 0); }} /> : tab === 'brawlers' ? <BrawlersPage model={model} place={brawler} setPlace={setBrawler} backToMeta={() => { setBrawler({ ...brawler, from: false }); setTab('meta'); }} /> : <AccountPage model={model} acc={acc} st={st} setAcc={setAcc} trial={trial} setTrial={setTrial} langs={{ ui: l, names: nl, setUi: swap, setNames: swapNames }} />}
+      {tab === 'meta' ? <MetaPage model={model} mine={acc.mine} trial={trial} st={st} place={meta} setPlace={setMeta} open={(id, mi) => { setBrawler({ id, mi, from: true }); setTab('brawlers'); scrollTo(0, 0); }} /> : tab === 'brawlers' ? <BrawlersPage model={model} place={brawler} setPlace={setBrawler} backToMeta={() => { setBrawler({ ...brawler, from: false }); setTab('meta'); }} /> : <AccountPage model={model} acc={acc} st={st} setAcc={setAcc} trial={trial} setTrial={setTrial} langs={{ ui: l, names: nl, setUi: swap, setNames: swapNames }} auth={auth} />}
       <Footer /></div></>;
 }
 startGlow();

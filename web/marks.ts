@@ -10,3 +10,6 @@ export function setMark(id: number, v: Mark | undefined) { marks = withMark(mark
 // вторая вкладка не должна затирать отметки первой
 if (typeof window !== 'undefined') window.addEventListener('storage', (e: StorageEvent) => { if (e.key === KEY) { marks = cleanMarks(store.get<unknown>(KEY, {})); tell(); } });
 export function useMarks(): Marks { const [m, set] = useState(marks); useEffect(() => { subs.add(set); set(marks); return () => { subs.delete(set); }; }, []); return m; }
+/** Отметки из аккаунта заменяют здешние целиком. */
+export function replaceMarks(m: Marks) { marks = cleanMarks(m); store.set(KEY, marks); tell(); }
+export const currentMarks = () => marks;
