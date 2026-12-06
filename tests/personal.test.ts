@@ -33,6 +33,10 @@ describe('три пика и три бана', () => {
   const str = { 0: 0.5, 1: 0.45, 2: 0.4, 3: 0.35, 4: 0.3, 5: 0.28 };
   it('без аккаунта это сильнейшие на карте', () => { const r = forMap(model(str), 0); expect(r.picks.map((x) => x.id)).toEqual([0, 1, 2]); expect(r.bans).toHaveLength(3); });
   it('недоступных не советует и свои пики банить не зовёт', () => { const r = forMap(model(str), 0, { ready: (id) => ({ playable: id !== 0 && id !== 1, bonus: 0 }) }); expect(r.picks.map((x) => x.id)).toEqual([2, 3, 4]); for (const b of r.bans) expect([2, 3, 4]).not.toContain(b.id); expect(r.bans.map((b) => b.id)).toContain(0); });
+  it('своего сильного бойца 11 силы банить не зовёт, даже если он не в тройке', () => {
+    const r = forMap(model(str), 0, { ready: (id) => ({ playable: id >= 2, bonus: 0 }) });
+    expect(r.picks.map((x) => x.id)).toEqual([2, 3, 4]); expect(r.bans.map((b) => b.id)).not.toContain(5); expect(r.bans.map((b) => b.id)).toEqual(expect.arrayContaining([0, 1]));
+  });
   it('личный опыт меняет порядок пиков', () => { const r = forMap(model(str), 0, { ready: (id) => ({ playable: true, bonus: id === 4 ? 0.3 : 0 }) }); expect(r.picks[0].id).toBe(4); });
   it('неудобный лично тебе соперник поднимается в банах', () => {
     const m = model({ 20: 0.1, 21: 0.1, 22: 0.1, 23: 0.1 }), hist = analyze(m, Array.from({ length: 900 }, (_, t) => game(t, t % 3, (b) => sig(b.foes.includes(23) ? -2 : 0))), { now: 900 });

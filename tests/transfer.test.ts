@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exportData, importData, KEYS } from '../engine/transfer.ts';
-const full: Record<string, string> = { 'bs-acc': '{"mine":{"tag":"#2PP","brawlers":[]},"mates":[null,null]}', 'bs-key': `"${'a'.repeat(32)}"`, 'bs-hist': '{"tag":"2PP","owner":true,"battles":[]}', 'bs-marks': '{"1":"no"}', 'bs-trial': '[1]', 'bs-lang': '"ru"' };
+const full: Record<string, string> = { 'bs-acc': '{"mine":{"tag":"#2PP","brawlers":[]},"mates":[null,null]}', 'bs-key': `"${'a'.repeat(32)}"`, 'bs-hist': '{"tag":"2PP","owner":true,"battles":[]}', 'bs-marks': '{"1":"no"}', 'bs-fav': '{"15000011":[5]}', 'bs-trial': '[1]', 'bs-lang': '"ru"' };
 const get = (o: Record<string, string>) => (k: string) => o[k] ?? null;
 describe('перенос данных', () => {
   it('туда и обратно без потерь', () => { expect(importData(exportData(get(full)))).toEqual(full); expect(Object.keys(full).sort()).toEqual([...KEYS].sort()); });

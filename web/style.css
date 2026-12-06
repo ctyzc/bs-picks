@@ -95,3 +95,8 @@ button,select,.field,.drop li { transition:transform .22s cubic-bezier(.3,1.5,.5
 .rank .own b { color:var(--accent); } .rank .own .face { border-radius:8px; box-shadow:0 0 0 2.5px var(--accent),0 0 12px 1px #dfe6ff66; } @media (hover:hover) { .rank button:hover { background:#ffffff0a; } }
 @media (max-width:760px) { .seg button { padding:0 11px; } .rank button { grid-template-columns:22px 40px 1fr auto; gap:3px 10px; } .rank i,.rank .face { grid-row:1 / 3; } .rank .face { width:40px; height:40px; } .rank .meter { grid-column:3; grid-row:2; height:6px; } .rank small { grid-column:4; grid-row:2; font-size:12px; } }
 .rank.picks button { grid-template-columns:28px 44px minmax(90px,170px) 1fr 110px; } @media (max-width:760px) { .rank.picks button { grid-template-columns:22px 40px 1fr auto; } .rank.picks small { grid-row:1 / 3; font-size:13px; } }
+/* избранное и меню бойца */
+.tier .tile,.rank button,.fm { -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.favs h2 { color:var(--accent); font-size:30px; } .favs { border-top-color:var(--accent); }
+.hold { position:fixed; z-index:50; display:grid; min-width:220px; max-width:min(320px,calc(100vw - 16px)); padding:6px; background:var(--raised); border-radius:12px; box-shadow:0 10px 30px #000a; } .hold b { padding:6px 10px 4px; font-weight:600; color:var(--muted); font-size:13px; } .hold button { text-align:left; padding:10px; min-height:44px; border-radius:8px; font-weight:600; } .hold button:hover,.hold button:focus-visible { background:var(--panel); }
+.tier li small.real { color:var(--muted); font-size:12px; } .tier li em.rare { font-style:normal; font-size:11px; font-weight:600; color:#E8B04B; margin-top:2px; } .forme q.rare { quotes:none; color:#E8B04B; }
