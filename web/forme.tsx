@@ -1,5 +1,5 @@
-// Личное на карте: три пика и три бана. И личная статистика в аккаунте.
-import { ENOUGH, type Cell, type forMap } from '../engine/personal.ts';
+// Личная статистика в аккаунте.
+import { ENOUGH, type Cell } from '../engine/personal.ts';
 import { DUEL, duelZ } from '../engine/duel.ts';
 import { SKILL, type Skill } from '../engine/skill.ts';
 import { L } from '../engine/i18n.ts';
@@ -9,14 +9,6 @@ import { Face } from './parts.tsx';
 import type { Stats, Trouble } from './history.ts';
 
 const MAPS_NAME = (id: number) => { const m = MAPS.find((x) => x.id === id); return m ? mapName(m.name) : `№${id}`; };
-const rec = (c: Cell) => L(`${c.wins} из ${c.n}`, `${c.wins} of ${c.n}`);
-export function ForMe({ data, personal, onBan, onOpen, bind, note }: { data: ReturnType<typeof forMap>; personal: boolean; onBan?: (id: number) => void; onOpen?: (id: number) => void; bind?: (id: number) => object; note?: (id: number) => string | null }) {
-  const Row = ({ id, onClick, why }: { id: number; onClick?: () => void; why: preact.ComponentChildren }) => <li><button class="fm" onClick={onClick} disabled={!onClick} {...bind?.(id)}><Face id={id} /><span><b>{nm(id)}</b><small>{why}</small></span></button></li>;
-  return <section class="forme" aria-label={L('Пики и баны на карте', 'Picks and bans on this map')}>
-    <div class="fp"><h3>{personal ? L('Тебе легче победить', 'Easiest wins for you') : L('Сильнее всего здесь', 'Strongest here')}</h3>{data.picks.length ? <ol>{data.picks.map((p) => <Row key={p.id} id={p.id} onClick={onOpen && (() => onOpen(p.id))} why={<>{pp(p.map)} {L('на карте', 'on this map')}{Math.abs(p.acc) >= 0.01 && <>, {pp(p.acc)} {L('прокачка и опыт', 'upgrades and experience')}</>}{p.own && p.own.n >= ENOUGH && <>, {L('твои победы', 'your wins')} {rec(p.own)}</>}{note?.(p.id) && <>, <q class="rare">{L('редкий пик', 'rare pick')}: {note(p.id)}</q></>}</>} />)}</ol> : <p class="wait">{L('Пока некого советовать: мало боёв или нет доступных бойцов.', 'Nothing to suggest yet: few battles or no available brawlers.')}</p>}</div>
-    <div class="fb"><h3>{L('Лучше забанить', 'Better to ban')}</h3>{data.bans.length ? <ol>{data.bans.map((b) => <Row key={b.id} id={b.id} onClick={onBan ? () => onBan(b.id) : onOpen && (() => onOpen(b.id))} why={<>{L('сильнее обычного на', 'above average by')} {dec(Math.abs((1 / (1 + Math.exp(-b.threat)) - 0.5) * 100))}%{b.hard && <>, {L('мало хороших ответов', 'few good answers')}</>}{b.vs && b.vs.n >= ENOUGH && b.vs.z < 0 && <>, {L('твои победы против', 'your wins against')}: {rec(b.vs)}</>}</>} />)}</ol> : <p class="wait">{L('Явно опасных нет.', 'No clear threats.')}</p>}</div>
-  </section>;
-}
 const TROUBLE = (t: Trouble): string | null => t === 'full' ? L('Мест для истории сейчас нет: сервер ведёт не больше 100 аккаунтов.', 'No room right now: the server tracks at most 100 accounts.') : t === 'off' ? L('Сервер статистики сейчас не работает. Остальное на сайте работает.', 'The stats server is not working right now. The rest of the site is.') : t === 'foreign' ? L('Эту историю завёл другой браузер, удалить её можно только оттуда. Без визитов она сама удалится через 30 дней.', 'Another browser started this history, only it can delete it. Without visits it is removed in 30 days.') : t === 'net' ? L('Нет связи с сервером статистики.', 'Cannot reach the stats server.') : null;
 const few = (c: Cell) => c.n < ENOUGH;
 const sort = (m: Map<number, Cell>, by: (a: Cell) => number, min = 1) => [...m].filter(([, c]) => c.n >= min).sort((a, b) => by(b[1]) - by(a[1]));

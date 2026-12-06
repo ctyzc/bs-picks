@@ -5,7 +5,7 @@ import { dec, img, mapUrl, nm } from './data.ts';
 
 export function Face({ id, size, dim }: { id: number; size?: number; dim?: boolean }) {
   const [bad, setBad] = useState(false);
-  return <span class={'face' + (dim ? ' dim' : '')} style={size ? { width: size, height: size } : undefined}>
+  return <span class={'face' + (dim ? ' dim' : '')} style={size ? { width: `${size}px`, height: `${size}px` } : undefined}>
     {bad ? <b>{nm(id).slice(0, 2)}</b> : <img src={img(id)} alt="" loading="lazy" draggable={false} onError={() => setBad(true)} />}
   </span>;
 }

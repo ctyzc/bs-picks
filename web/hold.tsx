@@ -40,5 +40,5 @@ export function HoldMenu({ spot, close, items }: { spot: Spot; close: () => void
     addEventListener('keydown', key, true);
     return () => { clearTimeout(t); removeEventListener('pointerdown', away, true); removeEventListener('scroll', close); removeEventListener('keydown', key, true); };
   }, [spot]);
-  return <div ref={ref} class="hold" role="menu" aria-label={nm(spot.id)} style={pos}><b>{nm(spot.id)}</b>{items.map((it) => <button key={it.label} role="menuitem" onClick={() => { it.run(); close(); }}>{it.label}</button>)}</div>;
+  return <div ref={ref} class="hold" role="menu" aria-label={nm(spot.id)} style={{ left: `${pos.left}px`, top: `${pos.top}px` }}><b>{nm(spot.id)}</b>{items.map((it) => <button key={it.label} role="menuitem" onClick={() => { it.run(); close(); }}>{it.label}</button>)}</div>;
 }

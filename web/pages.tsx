@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { sig, viewFor, type Model } from '../engine/model.ts';
 import { L, lang, NATIVE, type Lang } from '../engine/i18n.ts';
 import { build } from '../engine/builds.ts';
@@ -11,8 +12,8 @@ import { stalePatch } from './extra.ts';
 import { MapPicker } from './start.tsx';
 import { API } from './config.ts';
 import { store } from './state.ts';
-import { forMap } from '../engine/personal.ts';
-import { ForMe, MyStats } from './forme.tsx';
+import { ENOUGH, forMap } from '../engine/personal.ts';
+import { MyStats } from './forme.tsx';
 import { grade, MIN_PICKS, order, valueOf, type Sort } from '../engine/metasort.ts';
 import { nextMark } from '../engine/marks.ts';
 import { setMark, useMarks } from './marks.ts';
@@ -27,9 +28,6 @@ const MapSelect = ({ model, v, set }: { model: Model; v: number; set: (n: number
 const firstMap = (model: Model) => Math.max(0, model.maps.findIndex((m) => MAPS.some((x) => x.id === m.id)));
 
 const SORTS = (): [Sort, string][] => [['str', L('Сила', 'Strength')], ['wr', L('% побед', 'Win rate')], ['pick', L('Пикрейт', 'Pick rate')]];
-const HOW = (sort: Sort) => sort === 'str' ? L('Процент: шанс взять матч при прочих равных.', 'The percentage is the chance to win the match, all else equal.')
-  : sort === 'wr' ? L('Процент: доля выигранных матчей с этим бойцом, без поправки на составы.', 'The percentage is the share of matches won with this brawler, not adjusted for line-ups.')
-  : L('Сверху бойцы, которых берут чаще всего. Число: матчи с этим бойцом.', 'Most picked brawlers first. The number is matches with this brawler.');
 const TIERS = ['S', 'A', 'B', 'C', 'D'] as const;
 const RARE = 0.05, REAL_GAP = 0.02;
 const TIER_NAMES = () => [L('сильнейшие', 'strongest'), L('сильные', 'strong'), L('выше среднего', 'above average'), L('ниже среднего', 'below average'), L('слабые', 'weak')];
@@ -60,6 +58,9 @@ export function MetaPage({ model, mine, trial, st, place, setPlace, open }: { mo
   const rows = useMemo(() => (mi === null ? [] : tiers(model, mi)), [model, mi]);
   const [sort, setSort] = useState<Sort>(() => store.get<Sort>('bs-meta-sort', 'str'));
   const marks = useMarks(), favs = useFavs(), hold = useHold();
+  /** Кнопка карты живёт в верхней полосе справа, рядом с вкладками. */
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  useEffect(() => setBar(document.getElementById('bar-end')), []);
   const fm = useMemo(() => (mi === null ? null : forMap(model, mi, { marks, ready: mine ? (id) => ready(model, mine, id, trial, st.hist) : undefined, hist: st.hist })), [model, mi, mine, trial, st.hist, marks]);
   if (mi === null) return <MapPicker maps={maps} initial={first} onPick={(m) => { setFirst(''); set(model.maps.findIndex((x) => x.id === m.id)); scrollTo(0, 0); }} />;
   const matches = model.maps[mi].n, ok = order(rows, sort, matches), g = grade(ok, sort, matches), few = rows.filter((r) => r.n < MIN_PICKS);
@@ -77,8 +78,8 @@ export function MetaPage({ model, mine, trial, st, place, setPlace, open }: { mo
   const tile = (x: Row) => <li key={x.id}><button class={cls(x.id) + (rare(x) ? ' rare' : '')} title={tip(x.id, info(x) + (rare(x) ? `. ${rareNote(x)}` : ''))} onClick={() => go(x.id)} {...hold.bind(x.id)}><Face id={x.id} dim={x.n < MIN_PICKS} /><b>{nm(x.id)}</b>{x.n >= MIN_PICKS && <span>{pct1(x.win)}<Trend v={trendOf(model, x.i, mi)} /></span>}{x.n >= MIN_PICKS && Math.abs(x.wr - x.win) >= REAL_GAP && <small class="real">{L(`в боях ${pct1(x.wr)}`, `${pct1(x.wr)} in games`)}</small>}<small>{num(x.n)}</small>{rare(x) && <em class="rare">{L('редкий пик', 'rare pick')}</em>}</button></li>;
   const favRows = rows.filter((x) => mineHere.includes(x.id));
   const menuItems = (id: number) => [{ label: mineHere.includes(id) ? L('Убрать из избранного на этой карте', 'Remove from favourites on this map') : L('В избранное на этой карте', 'Add to favourites on this map'), run: () => toggleFav(mapId, id) }, { label: L('Открыть страницу бойца', 'Open brawler page'), run: () => go(id) }];
-  return <main class="page meta"><header class="top"><div><h1>{L('Мета по картам', 'Meta by map')}</h1><p>{lang === 'ru' ? `${num(model.maps[mi].n)} ${plural(model.maps[mi].n, 'матч', 'матча', 'матчей')} на карте. ${HOW(sort)}` : `${num(model.maps[mi].n)} matches on this map. ${HOW(sort)}`}</p>{own.size > 0 && <p class="legend"><Face id={[...own][0]} size={24} />{L('Твои бойцы 11 силы в рамке и первые в своём ярусе', 'Your Power 11 brawlers are framed and first in their tier')}</p>}</div>{map && <button class="picked inline" title={L('Выбрать другую карту', 'Choose another map')} onClick={() => back()}><span class="thumb"><img src={mapImg(map.id)} alt="" draggable={false} /></span><b>{mapName(map.name)}</b><Icon d="M10 3a7 7 0 1 0 4.3 12.5l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" /></button>}</header>
-    <div class="metagrid">{map && <aside><MapBoard map={map} /></aside>}<div>{favRows.length > 0 && <section class="tier favs"><h2>{L('Мои', 'Mine')}<small>{L('на этой карте', 'on this map')}</small></h2><ul>{favRows.map(tile)}</ul></section>}{fm && mine && <ForMe data={fm} personal onOpen={go} bind={hold.bind} note={(id) => { const x = rows.find((r) => r.id === id); return x && rare(x) ? rareNote(x) : null; }} />}<div class="sorts"><div class="seg" role="group" aria-label={L('Порядок', 'Order')}>{SORTS().map(([k, name]) => <button key={k} aria-pressed={sort === k} onClick={() => pick(k)}>{name}</button>)}</div></div>
+  return <main class="page meta">{bar && map && createPortal(<button class="picked bar" title={L('Выбрать другую карту', 'Choose another map')} onClick={() => back()}><span class="thumb"><img src={mapImg(map.id)} alt="" draggable={false} /></span><b>{mapName(map.name)}</b><Icon d="M10 3a7 7 0 1 0 4.3 12.5l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" /></button>, bar)}
+    <div class="metagrid">{map && <aside><MapBoard map={map} /></aside>}<div>{favRows.length > 0 && <section class="tier favs"><h2>{L('Мои', 'Mine')}<small>{L('на этой карте', 'on this map')}</small></h2><ul>{favRows.map(tile)}</ul></section>}{fm && mine && fm.bans.length > 0 && <section class="tier bans"><h2>{L('Бан', 'Ban')}<small>{L('лучше забанить', 'better to ban')}</small></h2><ul>{fm.bans.map((b) => { const up = (sig(b.threat) - 0.5) * 100, why = [L(`сильнее обычного на ${dec(up)}%`, `above average by ${dec(up)}%`), b.hard && L('мало хороших ответов', 'few good answers'), b.vs && b.vs.n >= ENOUGH && b.vs.z < 0 && L(`твои победы против: ${b.vs.wins} из ${b.vs.n}`, `your wins against: ${b.vs.wins} of ${b.vs.n}`)].filter(Boolean).join(', '); return <li key={b.id}><button class="tile" title={why} onClick={() => go(b.id)} {...hold.bind(b.id)}><Face id={b.id} /><b>{nm(b.id)}</b><span>+{dec(up)}%</span></button></li>; })}</ul></section>}<div class="sorts"><div class="seg" role="group" aria-label={L('Порядок', 'Order')}>{SORTS().map(([k, name]) => <button key={k} aria-pressed={sort === k} onClick={() => pick(k)}>{name}</button>)}</div></div>
       {sort !== 'str'
         ? <ol class={'rank' + (sort === 'pick' ? ' picks' : '')}>{ok.map((x, k) => <li key={x.id}><button class={own.has(x.id) ? 'own' : ''} title={tip(x.id, info(x))} onClick={() => go(x.id)} {...hold.bind(x.id)}><i>{k + 1}</i><Face id={x.id} /><b>{nm(x.id)}</b><span class="meter"><u style={{ width: `${8 + 92 * (hi > lo ? (val(x) - lo) / (hi - lo) : 1)}%` }} /></span>{sort === 'wr' && <em>{shown(x)}</em>}<small>{lang === 'ru' ? `${num(x.n)} ${plural(x.n, 'матч', 'матча', 'матчей')}` : `${num(x.n)} matches`}</small></button></li>)}</ol>
         : TIERS.map((t, k) => { const r = ok.filter((_, i) => g[i] === t).sort((a, b) => +own.has(b.id) - +own.has(a.id)); return r.length ? <section key={t} class={'tier t' + t}><h2>{t}<small>{TIER_NAMES()[k]}</small></h2><ul>{r.map(tile)}</ul></section> : null; })}
