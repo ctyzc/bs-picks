@@ -104,3 +104,4 @@ button,select,.field,.drop li { transition:transform .22s cubic-bezier(.3,1.5,.5
 .langs { display:grid; gap:10px; padding-bottom:8px; } .langs h2,.acc h2.big { font-size:22px; } .langrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; } .langrow > span { min-width:260px; color:var(--muted); }
 .acc h2.big { margin-top:14px; }
 .signin { display:grid; gap:10px; padding-bottom:8px; } .signin h2 { font-size:22px; } .signin p { max-width:70ch; } .gbtn { min-height:44px; width:max-content; } .act.danger { color:var(--bad); }
+.gbtn iframe { color-scheme:normal; }

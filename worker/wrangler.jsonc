@@ -3,7 +3,7 @@
   "main": "index.ts",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
-  "vars": { "ORIGINS": "https://ctyzc.github.io" },
+  "vars": { "ORIGINS": "https://ctyzc.github.io", "GOOGLE_CLIENT_ID": "1079044895919-1vf241eshfdvk6v9l33qtqfv2u6rvdgt.apps.googleusercontent.com" },
   "d1_databases": [{ "binding": "DB", "database_name": "bs-picks", "database_id": "fa56c88a-d48e-4b08-b02b-6b04c889de3e" }],
   "triggers": { "crons": ["*/5 * * * *"] },
   "ratelimits": [{ "name": "RL", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }]
