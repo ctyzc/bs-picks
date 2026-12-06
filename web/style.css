@@ -100,3 +100,6 @@ button,select,.field,.drop li { transition:transform .22s cubic-bezier(.3,1.5,.5
 .favs h2 { color:var(--accent); font-size:30px; } .favs { border-top-color:var(--accent); }
 .hold { position:fixed; z-index:50; display:grid; min-width:220px; max-width:min(320px,calc(100vw - 16px)); padding:6px; background:var(--raised); border-radius:12px; box-shadow:0 10px 30px #000a; } .hold b { padding:6px 10px 4px; font-weight:600; color:var(--muted); font-size:13px; } .hold button { text-align:left; padding:10px; min-height:44px; border-radius:8px; font-weight:600; } .hold button:hover,.hold button:focus-visible { background:var(--panel); }
 .tier li small.real { color:var(--muted); font-size:12px; } .tier li em.rare { font-style:normal; font-size:11px; font-weight:600; color:#E8B04B; margin-top:2px; } .forme q.rare { quotes:none; color:#E8B04B; }
+/* настройки */
+.langs { display:grid; gap:10px; padding-bottom:8px; } .langs h2,.acc h2.big { font-size:22px; } .langrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; } .langrow > span { min-width:260px; color:var(--muted); }
+.acc h2.big { margin-top:14px; }

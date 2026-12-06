@@ -1,5 +1,5 @@
 // Перенос данных сайта между браузерами одним файлом. На сервер он не уходит.
-export const KEYS = ['bs-acc', 'bs-key', 'bs-hist', 'bs-marks', 'bs-fav', 'bs-trial', 'bs-lang'] as const;
+export const KEYS = ['bs-acc', 'bs-key', 'bs-hist', 'bs-marks', 'bs-fav', 'bs-trial', 'bs-lang', 'bs-names'] as const;
 const MAX = 8_000_000;
 export function exportData(get: (k: string) => string | null): string {
   const data: Record<string, string> = {}; for (const k of KEYS) { const v = get(k); if (v !== null) data[k] = v; }
@@ -23,7 +23,7 @@ function shape(k: (typeof KEYS)[number], p: unknown): boolean {
     case 'bs-hist': return obj(p) && Array.isArray(p.battles);
     case 'bs-key': return typeof p === 'string' && /^[0-9a-f]{32}$/.test(p);
     case 'bs-marks': case 'bs-fav': return obj(p);
-    case 'bs-lang': return p === 'ru' || p === 'en';
+    case 'bs-lang': case 'bs-names': return p === 'ru' || p === 'en';
     default: return Array.isArray(p);
   }
 }
