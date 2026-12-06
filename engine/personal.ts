@@ -66,34 +66,3 @@ export function forMap(m: Model, mi: number, o: { ready?: (id: number) => { play
     bans: bans.map((b) => ({ ...b, id: m.ids[b.i], vs: o.hist?.foe.get(m.ids[b.i]) })),
   };
 }
-
-/** Драфт, доведённый до конца на сайте. */
-export interface Result { k: string; t: number; map: number; me: number; us: number[]; them: number[]; win: number; advised: boolean; won: boolean | null; by?: 'me' | 'log' }
-const same = (a: number[], b: number[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
-/** Бой из лога, который подходит к драфту: та же карта, свой боец и оба состава, вскоре после драфта. */
-export const matchOf = (r: Pick<Result, 't' | 'map' | 'me' | 'us' | 'them'>, list: Battle[]) =>
-  list.filter((b) => b.map === r.map && b.me === r.me && b.t > r.t - 5 * 60_000 && b.t < r.t + 40 * 60_000 && same([b.me, ...b.allies], r.us) && same(b.foes, r.them)).sort((a, b) => a.t - b.t)[0] ?? null;
-/** Ручную отметку лог не перебивает. Возвращает тот же массив, если менять нечего. */
-export function settle(list: Result[], log: Battle[]): Result[] {
-  let hit = false;
-  const out = list.map((r) => { if (r.won !== null) return r; const b = matchOf(r, log); if (!b) return r; hit = true; return { ...r, won: b.won, by: 'log' as const }; });
-  return hit ? out : list;
-}
-/** Новый итог драфта. Правка того же драфта заменяет запись, а не добавляет вторую. */
-export function upsert(list: Result[], r: Result): Result[] {
-  const i = list.findIndex((x) => x.k === r.k && r.t - x.t < 2 * 3600e3);
-  if (i >= 0) return list[i].won !== null ? list : list.map((x, k) => (k === i ? { ...r, t: x.t } : x));
-  const last = list.at(-1);
-  // тот же законченный драфт открыт снова (перезагрузка, назавтра): новой записи не заводим
-  if (last?.k === r.k) return list;
-  if (last && last.won === null && last.map === r.map && r.t - last.t < 10 * 60_000) return [...list.slice(0, -1), r];
-  return [...list, r].slice(-300);
-}
-export interface Score { n: number; wins: number; said: number }
-/** С советами, с драфтом, но без совета, и вовсе без сайта. said — сколько побед обещала модель. */
-export function score(list: Result[], log: Battle[]): { yes: Score; no: Score; off: Score } {
-  const z = (): Score => ({ n: 0, wins: 0, said: 0 }), o = { yes: z(), no: z(), off: z() }, done = list.filter((r) => r.won !== null);
-  for (const r of done) { const s = r.advised ? o.yes : o.no; s.n++; if (r.won) s.wins++; s.said += r.win; }
-  for (const b of log) if (!list.some((r) => matchOf(r, [b]))) { o.off.n++; if (b.won) o.off.wins++; }
-  return o;
-}

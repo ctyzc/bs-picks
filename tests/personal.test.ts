@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyze, ENOUGH, expOf, foeOf, forMap, matchOf, score, settle, upsert, type Battle, type Result } from '../engine/personal.ts';
+import { analyze, ENOUGH, expOf, foeOf, forMap, type Battle } from '../engine/personal.ts';
 import { readiness, type Profile } from '../engine/account.ts';
 import { suggestBans } from '../engine/draft.ts';
 import { sig, viewFor, type Model } from '../engine/model.ts';
@@ -40,13 +40,4 @@ describe('три пика и три бана', () => {
   });
   it('забаненных и взятых нет нигде', () => { const r = forMap(model(str), 0, { d: { first: 'us', us: [], them: [], bans: [0, 3] } }); expect(r.picks.map((x) => x.id)).not.toContain(0); expect(r.bans.map((x) => x.id)).not.toContain(3); });
   it('без аккаунта баны те же, что в драфте, но не повторяют пики', () => { const m = model(str), top = [0, 1, 2], list = suggestBans(viewFor(m, 0), { first: 'them', us: [], them: [], bans: [], allowed: () => true }); expect(forMap(m, 0).bans.map((b) => b.i)).toEqual(list.filter((b) => b.threat > 0 && !top.includes(b.i)).slice(0, 3).map((b) => b.i)); });
-});
-describe('итог матча', () => {
-  const T = 1e12, r = (o: Partial<Result> = {}): Result => ({ k: 'a', t: T, map: 50, me: 1, us: [1, 2, 3], them: [4, 5, 6], win: 0.6, advised: true, won: null, ...o }), b = (o: Partial<Battle> = {}): Battle => ({ t: T + 8 * 60_000, map: 50, rank: 15, me: 1, allies: [3, 2], foes: [6, 4, 5], won: true, w: 2, l: 0, ...o });
-  it('бой находится независимо от порядка', () => expect(matchOf(r(), [b()])).toBeTruthy());
-  it('чужие бои не подходят', () => { for (const o of [{ map: 51 }, { me: 2, allies: [1, 3] }, { foes: [4, 5, 7] }, { t: T + 3600e3 }, { t: T - 3600e3 }]) expect(matchOf(r(), [b(o)])).toBe(null); });
-  it('отмечает сам, но ручную отметку не трогает', () => { expect(settle([r()], [b()])[0]).toMatchObject({ won: true, by: 'log' }); const m = [r({ won: false, by: 'me' })]; expect(settle(m, [b()])).toBe(m); });
-  it('правка драфта заменяет запись', () => { let l = upsert([], r()); l = upsert(l, r({ k: 'b', t: T + 60_000, us: [1, 2, 9] })); expect(l).toHaveLength(1); l = upsert(l, r({ k: 'b', t: T + 90_000, us: [1, 2, 9] })); expect(l).toHaveLength(1); });
-  it('отмеченный матч не перезаписывается, следующий добавляется', () => { let l = upsert([r({ won: true })], r()); expect(l[0].won).toBe(true); l = upsert(l, r({ k: 'c', t: T + 20 * 60_000 })); expect(l).toHaveLength(2); });
-  it('итог делит бои на три части', () => { const s = score([r({ won: true }), r({ k: 'x', advised: false, won: false, t: T + 3 * 3600e3 })], [b(), b({ t: T + 10 * 3600e3, won: false })]); expect(s.yes).toEqual({ n: 1, wins: 1, said: 0.6 }); expect(s.no).toMatchObject({ n: 1, wins: 0 }); expect(s.off).toMatchObject({ n: 1, wins: 0 }); });
 });

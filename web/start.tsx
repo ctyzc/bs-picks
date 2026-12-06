@@ -1,40 +1,12 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameMap } from '../engine/knowledge.ts';
-import type { Side } from '../engine/draft.ts';
 import { entry, find } from '../engine/search-text.ts';
 import { MAPS_RU, MODES_RU } from '../knowledge/names.ts';
 import { L } from '../engine/i18n.ts';
 import { mapName, modeName, seasonMaps } from './data.ts';
-import type { Model } from '../engine/model.ts';
 import { Icon, mapImg } from './parts.tsx';
-import type { Act, DraftState } from './state.ts';
 
-type Dispatch = (a: Act) => void;
-const coinText = (s: Side) => (s === 'us' ? L('Первыми идём мы, синие', 'We go first, blue') : L('Первым идёт соперник, красные', 'The enemy goes first, red'));
-const coinSrc = (s: Side) => `./coin-${s}.png`;
-
-/** Второй экран: какая монетка выпала в игре. */
-export function CoinScreen({ map, act }: { map: GameMap; act: Dispatch }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if ((e.key === 'Escape' || e.key === 'Backspace') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); act({ t: 'toMap' }); } };
-    addEventListener('keydown', key); return () => removeEventListener('keydown', key);
-  }, []);
-  return <main class="coins" aria-label={L('Какая команда идёт первой', 'Which team goes first')}>
-    {(['them', 'us'] as const).map((s) => <button key={s} class="coin" aria-label={coinText(s)} title={coinText(s)} onClick={() => act({ t: 'coin', v: s })}><img src={coinSrc(s)} width={308} height={308} alt="" draggable={false} /></button>)}
-    <button class="picked" title={L('Выбрать другую карту', 'Choose another map')} onClick={() => act({ t: 'toMap' })}><span class="thumb"><img src={mapImg(map.id)} alt="" draggable={false} /></span><b>{mapName(map.name)}</b></button>
-  </main>;
-}
-
-/** Первый экран: поиск карты. Печатать можно сразу, список под полем свой. */
-export function MapSearch({ model, s, act }: { model: Model; s: DraftState; act: Dispatch }) {
-  const maps = useMemo(() => seasonMaps(model), [model]);
-  return <MapPicker maps={maps} onPick={(m) => act({ t: 'map', id: m.id })}>
-    {s.coin && <button class="coin small" aria-label={L('Сменить монетку', 'Change the coin')} title={coinText(s.first)} onClick={() => act({ t: 'toCoin' })}><img src={coinSrc(s.first)} width={308} height={308} alt="" draggable={false} /></button>}
-  </MapPicker>;
-}
-
-/** Поиск карты со своим списком: общий для драфта и меты. initial — буква, с которой начали печатать. */
 export function MapPicker({ maps, onPick, initial = '', children }: { maps: GameMap[]; onPick: (m: GameMap) => void; initial?: string; children?: ComponentChildren }) {
   const [q, setQ] = useState(initial), [open, setOpen] = useState(false), [cur, setCur] = useState(0);
   const ref = useRef<HTMLInputElement>(null), list = useRef<HTMLUListElement>(null), box = useRef<HTMLDivElement>(null);
