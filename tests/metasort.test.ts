@@ -27,12 +27,4 @@ describe('сортировка меты', () => {
     expect(grade(t, 'wr', 1000)).toEqual(['S', 'A', 'B', 'C', 'D']);
     expect(grade(t, 'str', 1000)).toEqual(['S', 'A', 'B', 'C', 'D']);
   });
-  it('ярусы по пикрейту идут по месту в списке и не убывают', () => {
-    const t = Array.from({ length: 20 }, (_, id) => ({ id, win: 0.5, wr: 0.5, n: 1000 - id * 10 }));
-    const g = grade(order(t, 'pick', 5000), 'pick', 5000);
-    expect(g.filter((x) => x === 'S')).toHaveLength(2);
-    expect(g[19]).toBe('D');
-    const rank = g.map((x) => 'SABCD'.indexOf(x));
-    expect(rank.every((v, i) => i === 0 || v >= rank[i - 1])).toBe(true);
-  });
 });

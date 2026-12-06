@@ -18,12 +18,8 @@ export function order<T extends MetaRow>(rows: T[], sort: Sort, matches: number)
 
 const CUTS = [0.54, 0.52, 0.5, 0.48];
 const TIERS: Tier[] = ['S', 'A', 'B', 'C', 'D'];
-/** Доли списка сверху для ярусов по пикрейту: у пикрейта нет «середины» в 50%, поэтому делим по месту. */
-const SHARE = [0.1, 0.3, 0.55, 0.8];
-
-/** Ярус каждого бойца из order(). Сила и % побед: границы 54/52/50/48%. Пикрейт: по месту в списке. */
+/** Ярус каждого бойца из order() по границам 54/52/50/48%. */
 export function grade<T extends MetaRow>(sorted: T[], sort: Sort, matches: number): Tier[] {
   const at = (k: number) => TIERS[k === -1 ? 4 : k];
-  if (sort === 'pick') return sorted.map((_, i) => at(SHARE.findIndex((s) => i < Math.ceil(s * sorted.length))));
   return sorted.map((r) => { const v = valueOf(r, sort, matches); return at(CUTS.findIndex((c) => v >= c)); });
 }
