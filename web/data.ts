@@ -45,6 +45,8 @@ export const modeName = (m: string) => (names === 'ru' ? MODES_RU[m] ?? m : MODE
 export const abilityName = (it: { id: number; name: string }) => (names === 'ru' ? (abilitiesRu as Record<string, string>)[it.id] : undefined) ?? title(it.name);
 const SEED = new Set(buffiesSeed.ids);
 export const ready = (m: Model, p: Profile, id: number, trial: Set<number>, h?: Hist | null) => readiness(p, id, trial, availOf(catalogOf(m, id), SEED, m.buffies, id), h ? (pre) => expOf(h, id, pre) : undefined);
+/** Аватарка профиля по номеру из игры, с того же CDN, что и портреты. */
+export const avatar = (icon: number) => `https://cdn.brawlify.com/profile-icons/regular/${icon}.png`;
 export const img = (id: number) => `https://cdn.brawlify.com/brawlers/borderless/${16_000_000 + id}.png`;
 export const brawlerEntries = (ids: number[]) => ids.map((id) => entry(id, ...(NAMES[id] ?? [`№${id}`])));
 /** «SPICY DICE» → «Spicy Dice» */

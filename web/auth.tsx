@@ -15,7 +15,7 @@ async function call(path: string, method: string, body?: unknown): Promise<Respo
 }
 export type AuthState = 'off' | 'out' | 'busy' | 'in';
 /** Что сейчас на этом устройстве, в том виде, в каком это уходит в аккаунт. */
-export interface Local { tag: string | null; key: string | null; marks: Marks; favs: Favs; ui: 'ru' | 'en'; names: 'ru' | 'en'; trial: number[] }
+export interface Local { tag: string | null; key: string | null; marks: Marks; favs: Favs; ui: 'ru' | 'en'; names: 'ru' | 'en'; trial: number[] | null }
 export interface Auth { state: AuthState; error: string | null; signIn: (credential: string) => Promise<void>; signOut: () => Promise<void>; erase: () => Promise<boolean> }
 
 /**

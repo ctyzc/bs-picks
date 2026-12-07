@@ -12,6 +12,7 @@ on:
 permissions:
   contents: write
   actions: write
+  issues: write
 concurrency:
   group: collect
   cancel-in-progress: false
@@ -88,11 +89,19 @@ jobs:
           COLLECT_MINUTES=20 node collector/crawl.ts
           # новое для сайта: карты, бойцы, патчи; сбой не мешает сбору
           node collector/sync.ts || echo "::warning::синхронизация не прошла"
+          cp .data/model.json /tmp/model-old.json 2>/dev/null || true
           if [ -f model/train.ts ]; then node model/train.ts || echo "::warning::обучение не прошло, остаётся прошлая модель"; fi
           # история не должна резко уменьшиться: за прогон может уйти максимум несколько старых дней
           before=$(cat /tmp/days_before); after=$(ls .data/rows | wc -l)
           if [ "$after" -lt $(( before / 2 )) ]; then echo "::error::дней в данных было $before, стало $after, не публикую"; exit 1; fi
           push_data
+          # новый сезон: напомнить владельцу проверить бесплатных бойцов (одна открытая задача, без повторов)
+          note=$(node collector/trial-note.ts /tmp/model-old.json .data/model.json || true)
+          if [ -n "$note" ]; then
+            title="Проверь бесплатных бойцов сезона"
+            open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title $title" --json number --jq length || echo 1)
+            if [ "$open" = 0 ]; then gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$note" || echo "::warning::задача не создалась"; else echo "задача уже открыта"; fi
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/cache/save@v4

@@ -5,7 +5,8 @@ export interface PlayerBrawler {
   gadgets: { id: number }[]; starPowers: { id: number }[]; gears: { id: number }[]; hyperCharges?: { id: number }[];
   buffies?: { gadget?: boolean; starPower?: boolean; hyperCharge?: boolean };
 }
-export interface Profile { tag: string; name: string; trophies: number; rankedRank?: number; rankedElo?: number; rankedRankName?: string; brawlers: PlayerBrawler[]; fetched?: number }
+/** icon: номер аватарки в игре. */
+export interface Profile { tag: string; name: string; icon?: number; trophies: number; rankedRank?: number; rankedElo?: number; rankedRankName?: string; brawlers: PlayerBrawler[]; fetched?: number }
 export interface Ready { playable: boolean; trial: boolean; bonus: number; missing: string[] }
 const BASE = 16_000_000;
 export const RANKED_POWER = 11;

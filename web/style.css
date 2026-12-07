@@ -121,3 +121,9 @@ button,select,.field,.drop li { transition:transform .22s cubic-bezier(.3,1.5,.5
 .logo { position:absolute; left:16px; top:50%; translate:0 -50%; display:block; padding:2px; border-radius:10px; } .logo img { display:block; width:40px; height:40px; mix-blend-mode:lighten; }
 @media (hover:hover) { .logo:hover img { filter:brightness(1.15); } }
 @media (max-width:760px) { .logo { position:static; translate:none; flex:none; padding:0 2px 0 0; } .logo img { width:34px; height:34px; } }
+/* аккаунт: аватарка и имя; поиск любимых; аватарка на вкладке */
+.who { display:flex; align-items:center; gap:14px; margin:4px 0 12px; } .who .ava { width:56px; height:56px; border-radius:12px; flex:none; } .who span { display:grid; gap:2px; } .who b { font-family:var(--show); font-weight:400; font-size:20px; } .who small { color:var(--muted); }
+.find { display:flex; gap:8px; align-items:center; margin:14px 0 10px; flex-wrap:wrap; } .find input { flex:1; min-width:180px; }
+.loved .roster { margin-top:6px; }
+nav button img.ava { display:inline-block; vertical-align:middle; width:20px; height:20px; margin:-3px 0 0 7px; border-radius:6px; }
+@media (max-width:760px) { nav button { padding:6px 6px; font-size:14px; } nav button img.ava { width:16px; height:16px; margin-left:4px; } }

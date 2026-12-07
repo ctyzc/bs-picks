@@ -15,7 +15,7 @@ const fail = (req: Request, env: Env, status: number, error: string) => new Resp
 /** Только то, что нужно сайту. */
 export function slim(p: Record<string, any>) {
   const ids = (a: { id: number }[] | undefined) => (a ?? []).map(({ id }) => ({ id }));
-  return { tag: p.tag, name: p.name, trophies: p.trophies, rankedRank: p.rankedRank, rankedElo: p.rankedElo, rankedRankName: p.rankedRankName,
+  return { tag: p.tag, name: p.name, icon: typeof p.icon?.id === 'number' ? p.icon.id : undefined, trophies: p.trophies, rankedRank: p.rankedRank, rankedElo: p.rankedElo, rankedRankName: p.rankedRankName,
     brawlers: (p.brawlers ?? []).map((b: Record<string, any>) => ({ id: b.id, name: b.name, power: b.power, trophies: b.trophies, highestTrophies: b.highestTrophies, prestigeLevel: b.prestigeLevel,
       gadgets: ids(b.gadgets), starPowers: ids(b.starPowers), gears: ids(b.gears), hyperCharges: ids(b.hyperCharges), buffies: b.buffies })) };
 }

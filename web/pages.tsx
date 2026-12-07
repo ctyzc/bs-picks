@@ -6,7 +6,7 @@ import { build } from '../engine/builds.ts';
 import { clsName } from '../engine/knowledge.ts';
 import { cleanTag, maxed, type Profile } from '../engine/account.ts';
 import { find } from '../engine/search-text.ts';
-import { abilityName, brawlerEntries, catalogOf, dec, pct1, KNOW, mapName, MAPS, modeName, nm, nmOf, num, pct, plural, pp, ready, seasonMaps, trendOf } from './data.ts';
+import { abilityName, avatar, brawlerEntries, catalogOf, dec, pct1, KNOW, mapName, MAPS, modeName, nm, nmOf, num, pct, plural, pp, ready, seasonMaps, trendOf } from './data.ts';
 import { Face, Icon, MapBoard, mapImg, Trend } from './parts.tsx';
 import { stalePatch } from './extra.ts';
 import { MapPicker } from './start.tsx';
@@ -15,13 +15,13 @@ import { store } from './state.ts';
 import { ENOUGH, forMap } from '../engine/personal.ts';
 import { MyStats } from './forme.tsx';
 import { grade, MIN_PICKS, order, valueOf, type Sort } from '../engine/metasort.ts';
-import { nextMark } from '../engine/marks.ts';
 import { setMark, useMarks } from './marks.ts';
 import { GoogleButton, type Auth } from './auth.tsx';
 import { favsOn } from '../engine/favs.ts';
 import { toggleFav, useFavs } from './favs.ts';
 import { HoldMenu, useHold } from './hold.tsx';
 import type { Stats } from './history.ts';
+import { devMode, saveTrial } from './trial.ts';
 
 const MapSelect = ({ model, v, set }: { model: Model; v: number; set: (n: number) => void }) =>
   <select value={v} onChange={(e) => set(+e.currentTarget.value)} aria-label={L('Карта', 'Map')}>{[...new Set(MAPS.map((m) => m.mode))].map((mode) => <optgroup key={mode} label={modeName(mode)}>{seasonMaps(model).filter((m) => m.mode === mode).map((m) => <option key={m.id} value={model.maps.findIndex((x) => x.id === m.id)}>{mapName(m.name)}</option>)}</optgroup>)}</select>;
@@ -64,7 +64,8 @@ export function MetaPage({ model, mine, trial, st, place, setPlace, open }: { mo
   const [bar, setBar] = useState<HTMLElement | null>(null);
   useEffect(() => setBar(document.getElementById('bar-end')), []);
   const favIds = mi === null ? [] : favsOn(favs, model.maps[mi].id);
-  const fm = useMemo(() => (mi === null ? null : forMap(model, mi, { marks, favs: favIds, ready: mine ? (id) => ready(model, mine, id, trial, st.hist) : undefined, hist: st.hist })), [model, mi, mine, trial, st.hist, marks, favIds.join()]);
+  const loved = useMemo(() => Object.fromEntries(Object.entries(marks).filter(([, v]) => v === 'my')) as typeof marks, [marks]);
+  const fm = useMemo(() => (mi === null ? null : forMap(model, mi, { marks: loved, favs: favIds, ready: mine ? (id) => ready(model, mine, id, trial, st.hist) : undefined, hist: st.hist })), [model, mi, mine, trial, st.hist, loved, favIds.join()]);
   if (mi === null) return <MapPicker maps={maps} initial={first} onPick={(m) => { setFirst(''); set(model.maps.findIndex((x) => x.id === m.id)); scrollTo(0, 0); }} />;
   const matches = model.maps[mi].n, ok = order(rows, sort, matches), g = grade(ok, sort, matches), few = rows.filter((r) => r.n < MIN_PICKS);
   const val = (x: (typeof rows)[number]) => valueOf(x, sort, matches), shown = (x: (typeof rows)[number]) => pct1(val(x));
@@ -123,13 +124,18 @@ export async function fetchProfile(tag: string): Promise<Profile> {
   if (!r.ok) throw new Error(L('Сервер Brawl Stars не отвечает. Попробуй позже.', 'The Brawl Stars server is not responding. Try later.'));
   return { ...(await r.json()), fetched: Date.now() } as Profile;
 }
-function MarksEditor({ model, synced }: { model: Model; synced: boolean }) {
-  const m = useMarks(), [open, setOpen] = useState(false), name = (k: string | undefined) => (k === 'my' ? L('мой боец', 'my brawler') : k === 'no' ? L('не предлагать', 'don’t suggest') : L('как решит сайт', 'let the site decide'));
-  const list = (k: 'my' | 'no') => model.ids.filter((id) => m[id] === k).sort((a, b) => nm(a).localeCompare(nm(b))), my = list('my'), no = list('no');
-  return <section class="plist"><h2>{L('Кого мне предлагать', 'Who to suggest to me')}</h2><p class="sub">{L('Отметки меняют блок «Тебе легче победить» на картах. «Не предлагать» убирает бойца оттуда, «мой» поднимает.', 'Marks change the “Easiest wins for you” block on maps. “Don’t suggest” removes a brawler from it, “mine” lifts it.')} {synced ? L('Сохраняются в аккаунте Google.', 'Saved to your Google account.') : L('Хранятся в этом браузере.', 'Stored in this browser.')}</p>
-    {my.length > 0 && <p>{L('Мои', 'Mine')}: {my.map(nm).join(', ')}</p>}{no.length > 0 && <p>{L('Не предлагать', 'Don’t suggest')}: {no.map(nm).join(', ')}</p>}
-    <div class="chips"><button class="act ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? L('Готово', 'Done') : L('Отметить бойцов', 'Mark brawlers')}</button></div>
-    {open && <><p class="sub">{L('Нажимай на портрет: один раз «мой», два раза «не предлагать», три раза снять отметку.', 'Tap a portrait: once for “mine”, twice for “don’t suggest”, three times to clear.')}</p><ul class="roster small marks">{model.ids.map((id) => <li key={id}><button class={m[id] ?? ''} aria-label={`${nm(id)}: ${name(m[id])}`} title={name(m[id])} onClick={() => setMark(id, nextMark(m[id]))}><Face id={id} /><b>{nm(id)}</b></button></li>)}</ul></>}</section>;
+/** Любимые бойцы: враги, опасные для них, поднимаются в «Лучше забанить». Поиск, чтобы не листать сотню портретов. */
+function Loved({ model, synced }: { model: Model; synced: boolean }) {
+  const m = useMarks(), [q, setQ] = useState(''), [all, setAll] = useState(false);
+  const entries = useMemo(() => brawlerEntries(model.ids), [model]), byName = (a: number, b: number) => nm(a).localeCompare(nm(b), lang);
+  const loved = model.ids.filter((id) => m[id] === 'my').sort(byName);
+  const shown = q.trim() ? find(entries, q, 18).map((h) => h.key) : all ? [...model.ids].sort(byName) : [];
+  const toggle = (id: number) => setMark(id, m[id] === 'my' ? undefined : 'my');
+  const Tile = ({ id }: { id: number }) => <li><button class={m[id] === 'my' ? 'my' : ''} aria-pressed={m[id] === 'my'} title={m[id] === 'my' ? L('Убрать из любимых', 'Remove from favourites') : L('В любимые', 'Add to favourites')} onClick={() => toggle(id)}><Face id={id} /><b>{nm(id)}</b></button></li>;
+  return <section class="plist loved"><h2>{L('Любимые бойцы', 'Favourite brawlers')}</h2><p class="sub">{L('Враги, опасные для них, поднимаются в «Лучше забанить» на картах.', 'Enemies that are dangerous for them move up in “Better to ban”.')} {synced ? L('Сохраняются в аккаунте Google.', 'Saved to your Google account.') : L('Хранятся в этом браузере.', 'Stored in this browser.')}</p>
+    {loved.length > 0 ? <ul class="roster small marks">{loved.map((id) => <Tile key={id} id={id} />)}</ul> : <p class="wait">{L('Пока никого. Найди бойца ниже и нажми на него.', 'Nobody yet. Find a brawler below and tap it.')}</p>}
+    <div class="find"><input class="plain" type="search" value={q} placeholder={L('Найти бойца', 'Find a brawler')} aria-label={L('Найти бойца', 'Find a brawler')} onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && shown[0] !== undefined) { toggle(shown[0]); setQ(''); } }} />{!q.trim() && <button class="act ghost" aria-expanded={all} onClick={() => setAll(!all)}>{all ? L('Скрыть всех', 'Hide all') : L('Показать всех', 'Show all')}</button>}</div>
+    {shown.length > 0 && <ul class="roster small marks">{shown.map((id) => <Tile key={id} id={id} />)}</ul>}{q.trim() && !shown.length && <p class="wait">{L('Никого не нашёл.', 'No matches.')}</p>}</section>;
 }
 /** mates остались от драфта: в старых сохранениях они есть, на сайте больше не нужны. */
 export interface Accounts { mine: Profile | null; mates: (Profile | null)[] }
@@ -144,53 +150,62 @@ const LangSection = ({ langs, synced }: { langs: Langs; synced: boolean }) => <s
 function SignIn({ auth }: { auth: Auth }) {
   if (auth.state === 'off') return null;
   const err = auth.error === 'denied' ? L('Google не подтвердил вход. Попробуй ещё раз.', 'Google did not confirm the sign-in. Try again.') : auth.error === 'net' ? L('Нет связи с сервером входа. Здесь всё работает, синхронизация продолжится позже.', 'Cannot reach the sign-in server. Everything here still works; syncing resumes later.') : null;
-  const erase = async () => { if (confirm(L('Удалить из аккаунта сайта тег, избранное, отметки, языки и историю боёв? Это нельзя отменить. На этом устройстве настройки останутся.', 'Delete your tag, favourites, marks, languages and battle history from the site account? This cannot be undone. Settings on this device stay.')) && !(await auth.erase())) alert(L('Не получилось удалить: нет связи с сервером.', 'Could not delete: cannot reach the server.')); };
+  const erase = async () => { if (confirm(L('Удалить из аккаунта сайта тег, избранное, любимых бойцов, языки и историю боёв? Это нельзя отменить. На этом устройстве настройки останутся.', 'Delete your tag, favourites, marks, languages and battle history from the site account? This cannot be undone. Settings on this device stay.')) && !(await auth.erase())) alert(L('Не получилось удалить: нет связи с сервером.', 'Could not delete: cannot reach the server.')); };
   return <section class="signin"><h2>{L('Вход', 'Sign-in')}</h2>
-    {auth.state === 'in' ? <><p>{L('Ты вошёл через Google. Тег, избранное, отметки и языки сохраняются в аккаунте и открываются на других устройствах.', 'You are signed in with Google. Your tag, favourites, marks and languages are saved to the account and open on your other devices.')}</p>
+    {auth.state === 'in' ? <><p>{L('Ты вошёл через Google. Тег, избранное, любимые бойцы и языки сохраняются в аккаунте и открываются на других устройствах.', 'You are signed in with Google. Your tag, favourites, favourite brawlers and languages are saved to the account and open on your other devices.')}</p>
       <div class="chips"><button class="act ghost" onClick={() => void auth.signOut()}>{L('Выйти', 'Sign out')}</button><button class="act ghost danger" onClick={() => void erase()}>{L('Удалить мои данные', 'Delete my data')}</button></div></>
-      : <><p>{L('Войди через Google, чтобы тег, избранное, отметки и языки были на всех устройствах. От Google сайт получает только подтверждение входа: почту, имя и пароль он не хранит.', 'Sign in with Google to keep your tag, favourites, marks and languages on all devices. The site only gets a sign-in confirmation from Google: it does not store your email, name or password.')}</p>
+      : <><p>{L('Войди через Google, чтобы тег, избранное, любимые бойцы и языки были на всех устройствах. От Google сайт получает только подтверждение входа: почту, имя и пароль он не хранит.', 'Sign in with Google to keep your tag, favourites, favourite brawlers and languages on all devices. The site only gets a sign-in confirmation from Google: it does not store your email, name or password.')}</p>
         {auth.state === 'busy' ? <p class="wait">{L('Вхожу…', 'Signing in…')}</p> : <GoogleButton onCredential={(c) => void auth.signIn(c)} locale={lang} />}</>}
     {err && <p class="err" role="alert">{err}</p>}</section>;
 }
 export function AccountPage({ model, acc, st, setAcc, trial, setTrial, langs, auth }: { model: Model; acc: Accounts; st: Stats; setAcc: (a: Accounts) => void; trial: Set<number>; setTrial: (t: Set<number>) => void; langs: Langs; auth: Auth }) {
-  const synced = auth.state === 'in';
-  const [busy, setBusy] = useState<number | null>(null), [err, setErr] = useState<[number, string] | null>(null), [show, setShow] = useState(false);
-  const load = async (slot: number, text: string) => {
-    const tag = cleanTag(text); if (!tag) return setErr([slot, L('Тег состоит из цифр 0, 2, 8, 9 и букв PYLQGRJCUV.', 'A tag has the digits 0, 2, 8, 9 and letters PYLQGRJCUV.')]);
-    setBusy(slot); setErr(null);
-    try { const p = await fetchProfile(tag); const a: Accounts = slot === 0 ? { ...acc, mine: p } : { ...acc, mates: [0, 1].map((k) => (k === slot - 1 ? p : acc.mates[k] ?? null)) }; setAcc(a); if (slot === 0 && p.tag !== acc.mine?.tag) void st.enable(p.tag); }
-    catch (e) { setErr([slot, (e as Error).message.includes('fetch') ? L('Нет связи с сервером профилей.', 'Cannot reach the profile server.') : (e as Error).message]); }
-    setBusy(null);
+  const synced = auth.state === 'in', dev = useMemo(devMode, []);
+  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [show, setShow] = useState(false);
+  const load = async (text: string) => {
+    const tag = cleanTag(text); if (!tag) return setErr(L('Тег состоит из цифр 0, 2, 8, 9 и букв PYLQGRJCUV.', 'A tag has the digits 0, 2, 8, 9 and letters PYLQGRJCUV.'));
+    setBusy(true); setErr(null);
+    try { const p = await fetchProfile(tag); setAcc({ ...acc, mine: p }); if (p.tag !== acc.mine?.tag) void st.enable(p.tag); }
+    catch (e) { setErr((e as Error).message.includes('fetch') ? L('Нет связи с сервером профилей.', 'Cannot reach the profile server.') : (e as Error).message); }
+    setBusy(false);
   };
-  const drop = (slot: number) => { if (slot === 0 && st.on) void st.disable(); setAcc(slot === 0 ? { ...acc, mine: null } : { ...acc, mates: [0, 1].map((k) => (k === slot - 1 ? null : acc.mates[k] ?? null)) }); };
+  const drop = () => { if (st.on) void st.disable(); setAcc({ ...acc, mine: null }); };
+  const pr = acc.mine;
+  return <main class="page acc"><h1>{L('Настройки', 'Settings')}</h1><SignIn auth={auth} /><LangSection langs={langs} synced={synced} />
+    {API ? <section class="plist account"><h2>{L('Аккаунт Brawl Stars', 'Brawl Stars account')}</h2><p class="sub">{L(`Тег из профиля игры, пароль не нужен. С ним сайт видит твоих бойцов 11 силы и собирает историю твоих ранговых боёв без тегов других игроков. Отключение удаляет историю. ${synced ? 'Тег сохраняется в аккаунте Google.' : 'Тег хранится в этом браузере.'}`, `The tag from your game profile, no password. With it the site sees your Power 11 brawlers and keeps a history of your ranked battles without other players’ tags. Disconnecting deletes the history. ${synced ? 'The tag is saved to your Google account.' : 'The tag is stored in this browser.'}`)}</p>
+      {pr && <div class="who">{pr.icon ? <img class="ava" src={avatar(pr.icon)} alt="" width={56} height={56} /> : null}<span><b>{pr.name}</b><small>{pr.tag}, {num(pr.trophies)} {L('кубков', 'trophies')}{pr.rankedElo ? `, ${num(pr.rankedElo)} Elo` : ''}, {L('бойцов 11 силы', 'Power 11 brawlers')}: {pr.brawlers.filter((b) => b.power >= 11).length}</small></span></div>}
+      <form class="tag" onSubmit={(e) => { e.preventDefault(); void load((e.currentTarget.elements.namedItem('tag') as HTMLInputElement).value); }}>
+        <label>{L('Твой тег', 'Your tag')}<input name="tag" placeholder="#2PP0LYQ" key={pr?.tag ?? ''} defaultValue={pr?.tag ?? ''} autocapitalize="characters" autocomplete="off" spellcheck={false} /></label>
+        <button class="act" disabled={busy}>{busy ? L('Загружаю…', 'Loading…') : pr ? L('Обновить', 'Refresh') : L('Подключить', 'Connect')}</button>{pr && <button type="button" class="act ghost" onClick={drop}>{L('Отключить', 'Disconnect')}</button>}
+        {err && <p class="err" role="alert">{err}</p>}</form></section>
+      : <section class="plist"><h2>{L('Аккаунт Brawl Stars', 'Brawl Stars account')}</h2><p class="lead">{L('Подключение аккаунта ещё не настроено: нужен сервер профилей на Cloudflare. Мета и сборки работают без него.', 'The profile server is not set up yet. Meta and builds work without it.')}</p></section>}
+    <Loved model={model} synced={synced} />
+    {dev && <section class="plist dev"><h2>{L('Бесплатные бойцы сезона', 'Free brawlers this season')}</h2><p class="sub">{L('Видно только в режиме разработчика (#dev, выключить: #nodev). Список берётся из боёв; правка действует до смены списка в новом сезоне.', 'Developer mode only (#dev, off: #nodev). The list comes from battles; an edit lasts until the list changes next season.')}</p><div class="chips">{[...trial].map((id) => <span key={id}>{nm(id)}</span>)}<button class="act ghost" onClick={() => setShow(!show)}>{show ? L('Готово', 'Done') : L('Изменить', 'Edit')}</button></div>
+      {show && <ul class="roster small">{model.ids.map((id) => <li key={id}><button class={trial.has(id) ? 'on' : ''} aria-pressed={trial.has(id)} onClick={() => { const t = new Set(trial); t.has(id) ? t.delete(id) : t.add(id); setTrial(t); saveTrial(model.trial, t); }}><Face id={id} /><b>{nm(id)}</b></button></li>)}</ul>}</section>}</main>;
+}
+/** Статистика: свои бои, что качать и что докупить. Без тега тут только приглашение подключить его. */
+export function StatsPage({ model, acc, st, trial, toSettings }: { model: Model; acc: Accounts; st: Stats; trial: Set<number>; toSettings: () => void }) {
   const p = acc.mine;
   const up = useMemo(() => {
     if (!p) return null;
     const list = model.ids.map((id) => ({ id, r: ready(model, p, id, trial) }));
     const can = new Set(list.filter((x) => x.r.playable && !x.r.trial).map((x) => x.id));
     // ценность: насколько чаще боец входит в лучшие варианты на картах сезона, чем то, что уже есть
-    const gain = new Map<number, { v: number; maps: string[] }>();
+    const gain = new Map<number, { v: number; on: [string, number][] }>();
     model.maps.forEach((m, mi) => {
       if (!MAPS.some((x) => x.id === m.id)) return;
       const t = tiers(model, mi).filter((x) => x.n >= 30), mine = t.filter((x) => can.has(x.id)), bar = mine[Math.min(5, mine.length - 1)]?.z ?? -0.2;
-      for (const x of t) if (!can.has(x.id) && x.z > bar) { const g = gain.get(x.id) ?? { v: 0, maps: [] }; g.v += x.z - bar; if (g.maps.length < 3) g.maps.push(mapName(m.name)); gain.set(x.id, g); }
+      for (const x of t) if (!can.has(x.id) && x.z > bar) { const g = gain.get(x.id) ?? { v: 0, on: [] }; g.v += x.z - bar; g.on.push([mapName(m.name), x.z - bar]); gain.set(x.id, g); }
     });
-    const todo = [...gain].sort((a, b) => b[1].v - a[1].v).slice(0, 6).map(([id, g]) => ({ id, ...g, r: list.find((x) => x.id === id)!.r }));
+    // у каждого бойца свои карты: где он добавляет больше всего
+    const todo = [...gain].sort((a, b) => b[1].v - a[1].v).slice(0, 6).map(([id, g]) => ({ id, v: g.v, maps: g.on.sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n), r: list.find((x) => x.id === id)!.r }));
     const polish = list.filter((x) => x.r.playable && !x.r.trial && x.r.missing.length).map((x) => ({ ...x, s: model.maps.reduce((a, _, mi) => Math.max(a, model.pick[mi][model.ix.get(x.id)!] >= 30 ? model.str[mi][model.ix.get(x.id)!] : -9), -9) })).sort((a, b) => b.s - a.s).slice(0, 6);
     return { can, todo, polish };
   }, [p, model, trial, lang]);
-  if (!API) return <main class="page"><h1>{L('Настройки', 'Settings')}</h1><SignIn auth={auth} /><LangSection langs={langs} synced={auth.state === 'in'} /><h2>{L('Мой аккаунт', 'My account')}</h2><p class="lead">{L('Подключение аккаунта ещё не настроено: нужен сервер профилей на Cloudflare. Мета и сборки работают без него.', 'The profile server is not set up yet. Meta and builds work without it.')}</p></main>;
-  return <main class="page acc"><h1>{L('Настройки', 'Settings')}</h1><SignIn auth={auth} /><LangSection langs={langs} synced={synced} /><header class="top"><div><h2 class="big">{L('Мой аккаунт', 'My account')}</h2><p>{L(`Нужен только тег из профиля игры, пароль не нужен. ${synced ? 'Тег сохраняется в аккаунте Google.' : 'Тег хранится в этом браузере.'} Вместе с подключением сервер начинает копить историю твоих ранговых боёв: боец, твои урон, убийства и смерти, составы, баны, исход, без тегов других игроков. Отключение удаляет историю.`, `Only the tag from your game profile is needed, no password. ${synced ? 'It is saved to your Google account.' : 'It is stored in this browser.'} Connecting also starts a history of your ranked battles on the server: brawler, your damage, kills and deaths, line-ups, bans and result, without other players’ tags. Disconnecting deletes it.`)}</p></div></header>
-    {[0].map((slot) => { const pr = slot === 0 ? acc.mine : acc.mates[slot - 1]; return <form key={slot} class="tag" onSubmit={(e) => { e.preventDefault(); void load(slot, (e.currentTarget.elements.namedItem('tag') as HTMLInputElement).value); }}>
-      <label>{slot === 0 ? L('Твой тег', 'Your tag') : L(`Тиммейт ${slot}, если играете вместе`, `Teammate ${slot}, if you play together`)}<input name="tag" placeholder="#2PP0LYQ" key={pr?.tag ?? ''} defaultValue={pr?.tag ?? ''} autocapitalize="characters" autocomplete="off" spellcheck={false} /></label>
-      <button class="act" disabled={busy !== null}>{busy === slot ? L('Загружаю…', 'Loading…') : pr ? L('Обновить', 'Refresh') : L('Подключить', 'Connect')}</button>{pr && <button type="button" class="act ghost" onClick={() => drop(slot)}>{L('Отключить', 'Disconnect')}</button>}
-      {pr && <p class="got">{pr.name}, {num(pr.trophies)} {L('кубков', 'trophies')}{pr.rankedElo ? `, ${num(pr.rankedElo)} Elo` : ''}. {L('Бойцов силы 11', 'Power 11 brawlers')}: {pr.brawlers.filter((b) => b.power >= 11).length}</p>}{err?.[0] === slot && <p class="err" role="alert">{err[1]}</p>}</form>; })}
-    {p && <MyStats st={st} mine={p} />}
-    <MarksEditor model={model} synced={synced} />
-    {up && p && <><section class="plist"><h2>{L('Что качать дальше', 'What to upgrade next')}</h2><p class="sub">{L(`Кто сильнее всего добавит вариантов на картах сезона. Сейчас тебе доступно ${up.can.size}.`, `Who adds the most options on this season's maps. You have ${up.can.size} available.`)}</p><ul>{up.todo.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b><small>{x.maps.join(', ')}</small></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section>
-      <section class="plist"><h2>{L('Что докупить сильным бойцам', 'What to buy for strong brawlers')}</h2><ul>{up.polish.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section></>}
-    <section class="plist"><h2>{L('Бесплатные бойцы сезона', 'Free brawlers this season')}</h2><p class="sub">{trial.size ? L('Они доступны всем в полной прокачке. Если список неверный, поправь.', 'Everyone gets them fully upgraded. Fix the list if it is wrong.') : L('Пока не определены по боям. Отметь их сам по экрану игры.', 'Not detected from battles yet. Mark them from the game screen.')}</p><div class="chips">{[...trial].map((id) => <span key={id}>{nm(id)}</span>)}<button class="act ghost" onClick={() => setShow(!show)}>{show ? L('Готово', 'Done') : L('Изменить', 'Edit')}</button></div>
-      {show && <ul class="roster small">{model.ids.map((id) => <li key={id}><button class={trial.has(id) ? 'on' : ''} aria-pressed={trial.has(id)} onClick={() => { const t = new Set(trial); t.has(id) ? t.delete(id) : t.add(id); setTrial(t); store.set('bs-trial', [...t]); }}><Face id={id} /><b>{nm(id)}</b></button></li>)}</ul>}</section></main>;
+  if (!p || !up) return <main class="page"><h1>{L('Статистика', 'Stats')}</h1><p class="lead">{L('Здесь будут твои бои по картам и бойцам, кого качать дальше и что докупить. Для этого подключи тег из профиля игры.', 'Your battles by map and brawler, what to upgrade next and what to buy will be here. Connect your game tag first.')}</p><div class="chips"><button class="act" onClick={toSettings}>{L('Подключить тег', 'Connect tag')}</button></div></main>;
+  return <main class="page acc"><h1>{L('Статистика', 'Stats')}</h1>
+    <MyStats st={st} mine={p} />
+    <section class="plist"><h2>{L('Что качать дальше', 'What to upgrade next')}</h2><p class="sub">{L(`Кто сильнее всего добавит вариантов на картах сезона. Сейчас тебе доступно ${up.can.size}.`, `Who adds the most options on this season's maps. You have ${up.can.size} available.`)}</p><ul>{up.todo.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b><small>{x.maps.join(', ')}</small></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section>
+    <section class="plist"><h2>{L('Что докупить сильным бойцам', 'What to buy for strong brawlers')}</h2><ul>{up.polish.map((x) => <li key={x.id} class="row"><Face id={x.id} /><span><b>{nm(x.id)}</b></span><em>{x.r.missing.join(', ')}</em></li>)}</ul></section></main>;
 }
 export const Stale = ({ model, id }: { model: Model; id: number }) => { const p = stalePatch(model, id); return p ? <p class="note warn">{L(`Баланс от ${new Date(p.date).toLocaleDateString('ru-RU')} изменил бойца, сборка может устареть.`, `The ${new Date(p.date).toLocaleDateString('en-GB')} balance changed this brawler, the build may be outdated.`)}</p> : null; };
 /** Обязательная подпись: правила Supercell о фан-контенте и лицензия вики. */

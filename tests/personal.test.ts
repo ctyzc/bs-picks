@@ -55,6 +55,11 @@ describe('три пика и три бана', () => {
     expect(at(own)).toBeGreaterThanOrEqual(0); expect(at(fav)).toBeGreaterThanOrEqual(0);
     expect(own.bans[at(own)].threat).toBeLessThan(fav.bans[at(fav)].threat);
   });
+  it('любимый боец на всех картах: враг против него поднимается, сам любимый не в банах', () => {
+    const m = model(str); m.matG[10 * N + 20] = -100;
+    const r = forMap(m, 0, { marks: { 10: 'my' } }); expect(r.bans.map((b) => b.id)).toContain(20); expect(r.bans.find((b) => b.id === 20)?.vsMine?.i).toBe(10);
+    expect(forMap(m, 0, { marks: { 20: 'my' } }).bans.map((b) => b.id)).not.toContain(20);
+  });
   it('забаненных и взятых нет нигде', () => { const r = forMap(model(str), 0, { d: { first: 'us', us: [], them: [], bans: [0, 3] } }); expect(r.picks.map((x) => x.id)).not.toContain(0); expect(r.bans.map((x) => x.id)).not.toContain(3); });
   it('без аккаунта баны те же, что в драфте, но не повторяют пики', () => { const m = model(str), top = [0, 1, 2], list = suggestBans(viewFor(m, 0), { first: 'them', us: [], them: [], bans: [], allowed: () => true }); expect(forMap(m, 0).bans.map((b) => b.i)).toEqual(list.filter((b) => b.threat > 0 && !top.includes(b.i)).slice(0, 3).map((b) => b.i)); });
 });
