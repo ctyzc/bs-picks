@@ -12,6 +12,8 @@ export interface Draft {
   foe?: (i: number) => number;
   /** Личные пары моего бойца с врагами и союзниками. Действуют только на бойца, которого сейчас выбирает сам игрок. */
   duel?: { foe: Sparse; ally: Sparse };
+  /** Бойцы, которых игрок, скорее всего, возьмёт сам, с весами: враг, который их бьёт, опаснее. Для банов вне драфта. */
+  mine?: { i: number; w: number }[];
 }
 export const ORDER = (first: Side): Side[] => { const s: Side = first === 'us' ? 'them' : 'us'; return [first, s, s, first, first, s]; };
 /** Чей пик следующий; null — состав полон. */
@@ -130,7 +132,8 @@ export function adviceRank(v: MapView, d: Draft, k: number): number {
   for (const s of ORDER(d.first)) { if (s === 'us') { if (u === k) break; u++; } else t++; }
   return suggest(v, { ...d, us: d.us.slice(0, k), them: d.them.slice(0, t), bans: d.bans }).findIndex((a) => a.i === d.us[k]);
 }
-export interface BanAdvice { i: number; score: number; threat: number; hard: boolean; banRate: number }
+/** vsMine: кого из бойцов игрока этот враг бьёт сильнее всего и насколько (логиты). */
+export interface BanAdvice { i: number; score: number; threat: number; hard: boolean; banRate: number; vsMine?: { i: number; z: number } }
 /** Бан: насколько боец опаснее замены, с какой вероятностью он достанется врагу, есть ли у нас ответ. */
 export function suggestBans(v: MapView, d: Draft): BanAdvice[] {
   const used = usedOf(v, d);
@@ -138,7 +141,12 @@ export function suggestBans(v: MapView, d: Draft): BanAdvice[] {
   const s = free.map((c) => v.str[c]).sort((a, b) => b - a), repl = s[Math.min(14, s.length - 1)] ?? 0;
   const totalBan = v.ban.reduce((a, b) => a + b, 0) || 1;
   const out = free.map((c) => {
-    const gain = v.str[c] + caution(v.pick[c]) - repl + (d.foe?.(c) ?? 0) + d.us.reduce((q, i) => q + v.mat[c * v.n + i], 0);
+    // против бойцов игрока: средний матчап по его вероятным пикам, сам боец игрока себе не угроза
+    const pool = (d.mine ?? []).filter((x) => x.i !== c), pw = pool.reduce((a, x) => a + x.w, 0);
+    // делим не меньше чем на 1: избранный (вес 1) считается целиком, одинокий «просто сильный свой» только частью
+    const vsPool = pool.reduce((a, x) => a + x.w * v.mat[c * v.n + x.i], 0) / Math.max(1, pw);
+    const top = pool.map((x) => ({ i: x.i, z: v.mat[c * v.n + x.i] })).sort((a, b) => b.z - a.z)[0];
+    const gain = v.str[c] + caution(v.pick[c]) - repl + (d.foe?.(c) ?? 0) + d.us.reduce((q, i) => q + v.mat[c * v.n + i], 0) + vsPool;
     let ans = 0;
     const best = free.filter((j) => j !== c && (!d.allowed || d.allowed(j)) && v.str[j] > repl - 0.25).map((j) => v.mat[j * v.n + c]).sort((a, b) => b - a).slice(0, 4);
     if (best.length) ans = best.reduce((a, b) => a + b, 0) / best.length;
@@ -148,7 +156,7 @@ export function suggestBans(v: MapView, d: Draft): BanAdvice[] {
     const us = d.first === 'us' && canTake && rank < 2 ? 0.45 : d.first === 'them' ? 0 : 0.15;
     const likely = Math.min(1, 0.35 + 8 * v.pop[c]);
     const threat = (gain - 0.5 * ans) * likely;
-    return { i: c, score: threat * (1 - us), threat: gain, hard: ans < 0.04, banRate: v.ban[c] / totalBan };
+    return { i: c, score: threat * (1 - us), threat: gain, hard: ans < 0.04, banRate: v.ban[c] / totalBan, vsMine: top && top.z > 0 ? top : undefined };
   });
   return out.sort((a, b) => b.score - a.score).slice(0, 15);
 }

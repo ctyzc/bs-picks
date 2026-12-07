@@ -110,3 +110,4 @@ button,select,.field,.drop li { transition:transform .22s cubic-bezier(.3,1.5,.5
 .meta .metagrid { margin-top:8px; } .tier.bans h2 { color:var(--them); } .tier.bans li span:not(.face) { color:var(--them); }
 @media (max-width:1000px) { .picked.bar b { max-width:16ch; overflow:hidden; text-overflow:ellipsis; } }
 @media (max-width:760px) { #bar-end { position:static; translate:none; flex:none; } .picked.bar { padding:3px; } .picked.bar b,.picked.bar .ico { display:none; } }
+.tier.bans small.vs { color:var(--them); font-size:12px; margin-top:2px; }

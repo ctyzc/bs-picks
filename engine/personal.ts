@@ -54,7 +54,9 @@ export const foeOf = (h: Hist, id: number) => hardZ(h.duel, id, h.clsOf);
 export interface MyPick { id: number; win: number; map: number; acc: number; own?: Cell }
 export interface MyBan extends BanAdvice { id: number; vs?: Cell }
 /** Три бойца, с которыми на карте проще победить, и три, кого лучше забанить. */
-export function forMap(m: Model, mi: number, o: { ready?: (id: number) => { playable: boolean; bonus: number }; hist?: Hist | null; marks?: Marks; d?: Pick<Draft, 'first' | 'us' | 'them' | 'bans'> } = {}): { picks: MyPick[]; bans: MyBan[] } {
+/** Вес избранного на карте и сильного своего бойца (11 сила, ярус S/A) в угрозе для банов. */
+export const MINE_W = { fav: 1, strong: 0.3, cut: 0.08 };
+export function forMap(m: Model, mi: number, o: { ready?: (id: number) => { playable: boolean; bonus: number }; hist?: Hist | null; marks?: Marks; favs?: readonly number[]; d?: Pick<Draft, 'first' | 'us' | 'them' | 'bans'> } = {}): { picks: MyPick[]; bans: MyBan[] } {
   const v = viewFor(m, mi), d = o.d ?? { first: 'them' as const, us: [], them: [], bans: [] }, r = m.ids.map((id) => { const x = o.ready?.(id) ?? { playable: true, bonus: 0 }, k = o.marks?.[id]; return { playable: x.playable && k !== 'no', bonus: x.bonus + (k === 'my' ? MY : 0) }; });
   const tot = v.pick.reduce((a, b) => a + b, 0) || 1, mean = v.str.reduce((a, z, i) => a + z * v.pick[i], 0) / tot, gone = new Set([...d.us, ...d.them, ...d.bans]), can = dropBad(r.map((x) => x.playable), m.ids.map((id) => isBad(o.hist, id, o.marks)), gone);
   const picks = m.ids.map((id, i) => ({ i, id, z: v.str[i] - mean + caution(v.pick[i]) + r[i].bonus })).filter((x) => !gone.has(x.i) && can[x.i] && v.pick[x.i] >= 30).sort((a, b) => b.z - a.z).slice(0, 3);
@@ -62,7 +64,12 @@ export function forMap(m: Model, mi: number, o: { ready?: (id: number) => { play
   const keep = new Set(picks.map((p) => p.i));
   // с аккаунтом свой боец 11 силы, сильный на карте, не бан, а пик: банить его значит отнять у себя
   if (o.ready) m.ids.forEach((_, i) => { if (r[i].playable && v.str[i] - mean > 0) keep.add(i); });
-  const bans = suggestBans(v, { ...d, allowed: (i) => r[i].playable, foe: o.hist ? (i) => foeOf(o.hist!, m.ids[i]) : undefined }).filter((b) => b.threat > 0 && !keep.has(b.i) && v.pick[b.i] + v.ban[b.i] >= 30).slice(0, 3);
+  // кого игрок, скорее всего, возьмёт сам: избранные на этой карте и свои сильные здесь
+  const fav = new Set((o.favs ?? []).map((id) => m.ix.get(id)).filter((i): i is number => i !== undefined));
+  const mine = m.ids.flatMap((_, i) => fav.has(i) ? [{ i, w: MINE_W.fav }] : o.ready && r[i].playable && v.str[i] - mean >= MINE_W.cut ? [{ i, w: MINE_W.strong }] : []);
+  // избранного не баним: его игрок хочет взять сам
+  for (const i of fav) keep.add(i);
+  const bans = suggestBans(v, { ...d, mine, allowed: (i) => r[i].playable, foe: o.hist ? (i) => foeOf(o.hist!, m.ids[i]) : undefined }).filter((b) => b.threat > 0 && !keep.has(b.i) && v.pick[b.i] + v.ban[b.i] >= 30).slice(0, 3);
   return {
     picks: picks.map((p) => ({ id: p.id, win: sig(p.z), map: v.str[p.i] - mean, acc: r[p.i].bonus, own: o.hist?.me.get(p.id) })),
     bans: bans.map((b) => ({ ...b, id: m.ids[b.i], vs: o.hist?.foe.get(m.ids[b.i]) })),

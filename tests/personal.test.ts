@@ -42,6 +42,19 @@ describe('три пика и три бана', () => {
     const m = model({ 20: 0.1, 21: 0.1, 22: 0.1, 23: 0.1 }), hist = analyze(m, Array.from({ length: 900 }, (_, t) => game(t, t % 3, (b) => sig(b.foes.includes(23) ? -2 : 0))), { now: 900 });
     expect(forMap(m, 0, { hist }).bans[0].id).toBe(23); expect(forMap(m, 0, { hist }).bans[0].vs!.n).toBeGreaterThan(50);
   });
+  it('враг, который бьёт избранного на карте, поднимается в банах; самого избранного не банит', () => {
+    const m = model(str); m.matG[10 * N + 20] = -40; // 20 бьёт 10 на 0,4
+    expect(forMap(m, 0).bans.map((b) => b.id)).not.toContain(20);
+    const r = forMap(m, 0, { favs: [10] }); expect(r.bans[0].id).toBe(20); expect(r.bans[0].vsMine?.i).toBe(10);
+    const both = forMap(m, 0, { favs: [10, 20] }); expect(both.bans.map((b) => b.id)).not.toContain(20); expect(both.bans.map((b) => b.id)).not.toContain(10);
+  });
+  it('с аккаунтом сильный свой боец тоже учитывается, но слабее избранного', () => {
+    const m = model(str); m.matG[4 * N + 20] = -100; // 20 бьёт 4 (свой, сильный)
+    const own = forMap(m, 0, { ready: (id) => ({ playable: id === 4, bonus: 0 }) }), fav = forMap(m, 0, { favs: [4], ready: (id) => ({ playable: id === 4, bonus: 0 }) });
+    const at = (r: typeof own) => r.bans.findIndex((b) => b.id === 20);
+    expect(at(own)).toBeGreaterThanOrEqual(0); expect(at(fav)).toBeGreaterThanOrEqual(0);
+    expect(own.bans[at(own)].threat).toBeLessThan(fav.bans[at(fav)].threat);
+  });
   it('забаненных и взятых нет нигде', () => { const r = forMap(model(str), 0, { d: { first: 'us', us: [], them: [], bans: [0, 3] } }); expect(r.picks.map((x) => x.id)).not.toContain(0); expect(r.bans.map((x) => x.id)).not.toContain(3); });
   it('без аккаунта баны те же, что в драфте, но не повторяют пики', () => { const m = model(str), top = [0, 1, 2], list = suggestBans(viewFor(m, 0), { first: 'them', us: [], them: [], bans: [], allowed: () => true }); expect(forMap(m, 0).bans.map((b) => b.i)).toEqual(list.filter((b) => b.threat > 0 && !top.includes(b.i)).slice(0, 3).map((b) => b.i)); });
 });
