@@ -22,6 +22,22 @@ export const seasonMaps = (m: Model) => season(MAPS, m);
 /** Изменение за неделю в процентных пунктах: сначала по карте, иначе общее; 0 — нет или случайность. */
 export const trendOf = (m: Model, i: number, mi: number | null) => (mi !== null && m.trend?.map[mi]?.[i]) || m.trend?.all[i] || 0;
 export const nm = (id: number) => NAMES[id]?.[names === 'ru' ? 0 : 1] ?? `№${id}`;
+/** Имя бойца в родительном падеже («опасен для Булла»). Латиница и несклоняемые имена остаются как есть. */
+const GEN: Record<string, string> = { 'Мистер П': 'Мистера П', 'Громожабы': 'Громожаб' };
+// женские имена на согласную и чужие на -а не склоняются
+const KEEP = new Set(['Пэм', 'Мэг', 'Колетт', 'Белль', 'Эмз', 'Джанет', 'Перл', 'Амбер', 'Макс', 'Пайпер', 'Беа']);
+export function genitive(name: string): string {
+  if (GEN[name]) return GEN[name];
+  if (KEEP.has(name)) return name;
+  if (/ия$/.test(name)) return name.slice(0, -1) + 'и';
+  if (/[гкхжшчщ]а$/.test(name)) return name.slice(0, -1) + 'и';
+  if (/а$/.test(name)) return name.slice(0, -1) + 'ы';
+  if (/я$/.test(name)) return name.slice(0, -1) + 'и';
+  if (/й$/.test(name)) return name.slice(0, -1) + 'я';
+  if (/[бвгджзклмнпрстфхцчшщ]$/.test(name)) return name + 'а';
+  return name;
+}
+export const nmOf = (id: number) => (names === 'ru' ? genitive(nm(id)) : nm(id));
 export const mapName = (name: string) => (names === 'ru' ? MAPS_RU[name] ?? name : name);
 const MODES_EN: Record<string, string> = { gemGrab: 'Gem Grab', brawlBall: 'Brawl Ball', heist: 'Heist', bounty: 'Bounty', knockout: 'Knockout', hotZone: 'Hot Zone' };
 export const modeName = (m: string) => (names === 'ru' ? MODES_RU[m] ?? m : MODES_EN[m] ?? m);

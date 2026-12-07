@@ -117,3 +117,7 @@ button,select,.field,.drop li { transition:transform .22s cubic-bezier(.3,1.5,.5
 .banlist .face { width:40px; height:40px; flex:none; margin:3px; border-radius:8px; box-shadow:0 0 0 2.5px var(--them),0 0 14px 1px color-mix(in srgb,var(--them) 45%,transparent); } .banlist em { font-family:var(--show); font-style:normal; font-size:15px; color:var(--them); line-height:1.15; } .banlist span:not(.face) { display:grid; gap:1px; min-width:0; } .banlist b { font-family:var(--show); font-weight:400; font-size:15px; line-height:1.15; } .banlist small { color:var(--muted); font-size:12px; line-height:1.25; }
 @media (hover:hover) { .banlist button:hover { background:#ffffff0a; } }
 @media (max-width:760px) { .metagrid aside { display:grid; position:static; margin-bottom:12px; } .metagrid aside .board { display:none; } }
+/* значок сайта слева в верхней полосе: чёрный фон картинки растворяется в фоне страницы */
+.logo { position:absolute; left:16px; top:50%; translate:0 -50%; display:block; padding:2px; border-radius:10px; } .logo img { display:block; width:40px; height:40px; mix-blend-mode:lighten; }
+@media (hover:hover) { .logo:hover img { filter:brightness(1.15); } }
+@media (max-width:760px) { .logo { position:static; translate:none; flex:none; padding:0 2px 0 0; } .logo img { width:34px; height:34px; } }
