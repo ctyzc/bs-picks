@@ -107,7 +107,13 @@ button,select,.field,.drop li { transition:transform .22s cubic-bezier(.3,1.5,.5
 /* кнопка карты справа в верхней полосе, баны рядом с ярусами */
 #bar-end { position:absolute; right:16px; top:50%; translate:0 -50%; } #bar-end:empty { display:none; }
 .picked.bar { position:static; translate:none; padding:4px 14px 4px 4px; gap:10px; } .picked.bar .thumb { width:36px; height:36px; border-radius:8px; } .picked.bar b { font-size:15px; }
-.meta .metagrid { margin-top:8px; } .tier.bans h2 { color:var(--them); } .tier.bans li span:not(.face) { color:var(--them); }
+.meta .metagrid { margin-top:8px; }
 @media (max-width:1000px) { .picked.bar b { max-width:16ch; overflow:hidden; text-overflow:ellipsis; } }
 @media (max-width:760px) { #bar-end { position:static; translate:none; flex:none; } .picked.bar { padding:3px; } .picked.bar b,.picked.bar .ico { display:none; } }
-.tier.bans small.vs { color:var(--them); font-size:12px; margin-top:2px; }
+/* баны под картой: столбик строк с красной кромкой */
+.metagrid { grid-template-columns:250px 1fr; } .metagrid aside { display:grid; gap:16px; }
+.banlist { background:var(--panel); border-radius:14px; padding:10px; } .banlist h3 { font-size:15px; margin:2px 4px 8px; } .banlist ol { display:grid; gap:4px; }
+.banlist button { display:flex; align-items:center; gap:10px; width:100%; padding:5px 8px 5px 6px; text-align:left; border-radius:10px; background:var(--table); box-shadow:inset 3px 0 var(--them); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.banlist .face { width:40px; height:40px; flex:none; } .banlist span:not(.face) { display:grid; gap:1px; min-width:0; } .banlist b { font-family:var(--show); font-weight:400; font-size:15px; line-height:1.15; } .banlist small { color:var(--muted); font-size:12px; line-height:1.25; }
+@media (hover:hover) { .banlist button:hover { background:var(--raised); } }
+@media (max-width:760px) { .metagrid aside { display:grid; position:static; margin-bottom:12px; } .metagrid aside .board { display:none; } }
