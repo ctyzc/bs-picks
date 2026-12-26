@@ -1,0 +1,132 @@
+[
+ {
+  "id": 15000115,
+  "name": "Double Swoosh",
+  "mode": "gemGrab"
+ },
+ {
+  "id": 15000005,
+  "name": "Shooting Star",
+  "mode": "bounty"
+ },
+ {
+  "id": 15000440,
+  "name": "Flaring Phoenix",
+  "mode": "knockout"
+ },
+ {
+  "id": 15000007,
+  "name": "Hard Rock Mine",
+  "mode": "gemGrab"
+ },
+ {
+  "id": 15000293,
+  "name": "Parallel Plays",
+  "mode": "hotZone"
+ },
+ {
+  "id": 15000011,
+  "name": "Undermine",
+  "mode": "gemGrab"
+ },
+ {
+  "id": 15000053,
+  "name": "Hot Potato",
+  "mode": "heist"
+ },
+ {
+  "id": 15000306,
+  "name": "Dueling Beetles",
+  "mode": "hotZone"
+ },
+ {
+  "id": 15000082,
+  "name": "Layer Cake",
+  "mode": "bounty"
+ },
+ {
+  "id": 15000018,
+  "name": "Kaboom Canyon",
+  "mode": "heist"
+ },
+ {
+  "id": 15000132,
+  "name": "Center Stage",
+  "mode": "brawlBall"
+ },
+ {
+  "id": 15000022,
+  "name": "Hideout",
+  "mode": "bounty"
+ },
+ {
+  "id": 15000019,
+  "name": "Safe Zone",
+  "mode": "heist"
+ },
+ {
+  "id": 15000010,
+  "name": "Gem Fort",
+  "mode": "gemGrab"
+ },
+ {
+  "id": 15000292,
+  "name": "Open Business",
+  "mode": "hotZone"
+ },
+ {
+  "id": 15000072,
+  "name": "Bridge Too Far",
+  "mode": "heist"
+ },
+ {
+  "id": 15000118,
+  "name": "Pinball Dreams",
+  "mode": "brawlBall"
+ },
+ {
+  "id": 15000367,
+  "name": "Goldarm Gulch",
+  "mode": "knockout"
+ },
+ {
+  "id": 15000083,
+  "name": "Dry Season",
+  "mode": "bounty"
+ },
+ {
+  "id": 15000368,
+  "name": "Belle's Rock",
+  "mode": "knockout"
+ },
+ {
+  "id": 15000050,
+  "name": "Sneaky Fields",
+  "mode": "brawlBall"
+ },
+ {
+  "id": 15000548,
+  "name": "Out in the Open",
+  "mode": "knockout"
+ },
+ {
+  "id": 15000300,
+  "name": "Ring of Fire",
+  "mode": "hotZone"
+ },
+ {
+  "id": 15000703,
+  "name": "New Horizons",
+  "mode": "knockout"
+ },
+ {
+  "id": 15000025,
+  "name": "Triple Dribble",
+  "mode": "brawlBall"
+ },
+ {
+  "id": 15000502,
+  "name": "Flowing Springs",
+  "mode": "knockout"
+ }
+]
